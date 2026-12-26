@@ -1,0 +1,268 @@
+/* Magic and War: lobby rules. Runs on the server (online) and in the browser (preview). */
+(function (root) {
+  const War = typeof module !== 'undefined' && module.exports ? require('./battle.js') : root.MWB;
+  const BOT_DECKS = [
+    ['digger', 'waxsoldier', 'waxgiant', 'waxarmy', 'waxdragon', 'waxking', 'colossus', 'waxhut'],
+    ['digger', 'bandit', 'wolf', 'bear', 'archer', 'knight', 'catapult', 'dragon'],
+    ['digger', 'shield', 'minigolem', 'mage', 'icemage', 'powder', 'bowtower', 'mountain'],
+    ['digger', 'bat', 'crossbow', 'miner', 'knight', 'ram', 'bolt', 'black']
+  ];
+  const MODES = {
+    duel: { name: 'Duel', size: 2, min: 2, teams: false, text: 'One against one' },
+    ffa: { name: 'Free for all', size: 4, min: 2, teams: false, text: 'Up to four, last bell standing' },
+    teams: { name: 'Two against two', size: 4, min: 4, teams: true, text: 'Two teams, two bells each' }
+  };
+  /* thinking time. min: minutes each player has for the whole battle, like a chess clock; 0: a fixed time per turn instead */
+  const TIMES = { 3: { name: '3 min', min: 3 }, 5: { name: '5 min', min: 5 }, 10: { name: '10 min', min: 10 }, 20: { name: '20 min', min: 20 }, turn: { name: '90 s a turn', min: 0 } }, LEVELS = { easy: { name: 'Easy', cards: 1, nap: .35 }, normal: { name: 'Normal', cards: 2, nap: .1 }, hard: { name: 'Hard', cards: 25, nap: 0 } }, THEMES = ['Greenlands', 'Frozen Lake', 'Ashlands', 'Desert Ruins'], mapOf = m => /^[0-3]$/.test(String(m)) ? String(m) : 'random', timeOf = t => Object.hasOwn(TIMES, t) ? String(t) : '10';
+  const CRESTS = ['flame', 'moon', 'sun', 'sword', 'crown', 'eye'];
+  const PARTY_MAX = 4;
+  const clean = (s, n) => String(s == null ? '' : s).normalize('NFKC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
+
+  class Hub {
+    constructor(send, opt = {}) {
+      this.send = send; this.count = opt.count || 5; this.grace = opt.grace == null ? 20000 : opt.grace; this.pace = opt.pace || 1300; this.minute = opt.minute || 60000;
+      this.players = new Map(); this.rooms = new Map(); this.parties = new Map(); this.n = 0; this.queued = false;
+    }
+    code() {
+      const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c;
+      do { c = Array.from({ length: 5 }, () => a[Math.random() * a.length | 0]).join(''); } while (this.rooms.has(c) || this.parties.has(c));
+      return c;
+    }
+    connect(id) {
+      let p = this.players.get(id);
+      if (p) { clearTimeout(p.bye); p.bye = null; p.live = true; p.sent = null; }
+      else { p = { id, name: '', crest: 'flame', room: null, party: null, deck: War.STARTER, live: true, invites: [], bye: null, ack: 0, sent: null }; this.players.set(id, p); }
+      this.push(); return p;
+    }
+    disconnect(id) {
+      const p = this.players.get(id); if (!p) return;
+      p.live = false; clearTimeout(p.bye);
+      const r = this.mine(p); // in a battle there is more time to come back, for example after a locked phone
+      p.bye = setTimeout(() => { this.leaveRoom(p); this.leaveParty(p); this.players.delete(id); this.push(); }, r && r.war && r.war.winner == null ? this.grace * 4 : this.grace);
+      this.push();
+    }
+    fail(p, text) { this.send(p.id, { type: 'note', bad: true, text }); }
+    note(p, text) { this.send(p.id, { type: 'note', text }); }
+
+    handle(id, m) {
+      const p = this.players.get(id); if (!p || !m || typeof m.type !== 'string') return;
+      if (Number.isSafeInteger(m.seq)) { if (m.seq <= p.ack) return this.push(); p.ack = m.seq; } // every command counts once, also when it was sent again after a bad connection
+      if (m.type !== 'profile' && !p.name) return;
+      const f = this['do_' + m.type]; if (typeof f !== 'function') return;
+      f.call(this, p, m); this.push();
+    }
+    do_profile(p, m) {
+      const name = clean(m.name, 16);
+      if (name.length < 2) return this.fail(p, 'Your name needs at least 2 characters.');
+      p.name = name; if (CRESTS.includes(m.crest)) p.crest = m.crest; if (War.okDeck(m.deck)) p.deck = m.deck.slice();
+    }
+    /* rooms */
+    group(p) {
+      const g = p.party && this.parties.get(p.party); if (!g) return [p];
+      return [p, ...g.members.filter(i => i !== p.id).map(i => this.players.get(i)).filter(Boolean)];
+    }
+    mayMove(p) {
+      const g = p.party && this.parties.get(p.party);
+      if (g && g.leader !== p.id) { this.fail(p, 'Your group leader picks the room.'); return false; }
+      return true;
+    }
+    do_create(p, m) {
+      if (!this.mayMove(p)) return;
+      const mode = Object.hasOwn(MODES, m.mode) ? m.mode : 'duel', crew = this.group(p);
+      if (crew.length > MODES[mode].size) return this.fail(p, `Your group has ${crew.length} players. ${MODES[mode].name} only fits ${MODES[mode].size}.`);
+      const r = { code: this.code(), name: clean(m.name, 24) || p.name + "'s room", mode, time: timeOf(m.time), map: mapOf(m.map), open: m.open !== false, host: p.id, phase: 'waiting', slots: Array(MODES[mode].size).fill(null), chat: [], at: ++this.n, timer: null, left: 0 };
+      this.rooms.set(r.code, r); crew.forEach(q => this.enter(q, r));
+    }
+    do_solo(p, m) {
+      if (p.party && this.parties.get(p.party).members.length > 1) return this.fail(p, 'Leave your group first to practise alone.');
+      this.do_create(p, { mode: Object.hasOwn(MODES, m.mode) ? m.mode : 'duel', time: m.time, map: m.map, open: false, name: 'Practice' }); const r = this.mine(p); if (!r) return;
+      for (let i = 1; i < r.slots.length; i++) this.do_bot(p, { slot: i }); r.level = Object.hasOwn(LEVELS, m.level) ? m.level : 'normal'; this.fight(r);
+    }
+    /* battles */
+    fight(r) {
+      clearInterval(r.timer); r.timer = null; r.phase = 'battle'; r.left = 0;
+      r.war = War.make(r.mode === 'duel' ? 'duel' : 'quad', r.slots.map(s => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: BOT_DECKS[Math.random() * BOT_DECKS.length | 0] } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
+      if (r.map !== 'random') r.war.theme = +r.map;
+      r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
+    }
+    clock(r) {
+      clearTimeout(r.tick); const b = r.war, now = Date.now(); if (!b) return;
+      if (r.clocks && r.run) { r.clocks[r.run.seat] = Math.max(0, r.clocks[r.run.seat] - Math.max(0, now - r.run.from)); r.run = null; }
+      if (b.winner != null) return; const seat = b.turn, mark = b.round + ':' + b.turn, fresh = r.mark !== mark;
+      // nobody pays for watching: the clock waits until everything that happened has been seen
+      const ms = War.span(b, r.evN); r.evN = b.n; r.free = Math.min(now + 16000, Math.max(now, r.free || 0) + ms); if (!r.clocks) r.ends = fresh ? r.free + War.RULES.turn * 1000 : r.ends + ms; r.mark = mark;
+      if (r.clocks) { r.run = { seat, from: r.free }; r.ends = r.free + r.clocks[seat]; }
+      r.tick = setTimeout(() => { if (r.war !== b || b.winner != null || mark !== b.round + ':' + b.turn) return; War.act(b, seat, r.clocks ? { a: 'giveup', why: 'time' } : { a: 'end' }); this.clock(r); this.push(); }, Math.max(0, r.ends - now) + 60);
+      if (fresh) { clearTimeout(r.botT); if (r.seats[seat].bot) this.brain(r, b, seat); }
+    }
+    /* a computer player's turn: it watches, thinks, does one thing, and so on. The level decides how many cards it plays and whether it ever overlooks something */
+    brain(r, b, seat) {
+      const friend = r.seats.some((s, i) => !s.bot && !War.foes(b, i, seat)), lv = LEVELS[friend ? 'hard' : r.level || 'normal'], nap = Math.random() < lv.nap; let n = 0, cards = 0;
+      const wait = first => { const slow = r.clocks && r.clocks[seat] < this.minute / 2 ? .25 : 1; r.botT = setTimeout(go, Math.max(0, r.free - Date.now()) + this.pace * slow * (first ? 1.3 : .8 + Math.random() * .7)); };
+      const go = () => {
+        if (r.war !== b || b.winner != null || b.turn !== seat) return; let m = ++n > 25 ? { a: 'end' } : War.think(b, seat, cards >= lv.cards); if (nap && (m.a === 'move' || m.a === 'hit')) m = { a: 'end' };
+        if (['card', 'wall', 'up', 'shop'].includes(m.a)) cards++; const mark = r.mark; if (War.act(b, seat, m)) War.act(b, seat, { a: 'end' }); this.clock(r); this.push(); if (r.mark === mark && b.winner == null) wait();
+      }; wait(true);
+    }
+    do_play(p, m) {
+      const r = this.mine(p), b = r && r.war; if (!b || !m.cmd || typeof m.cmd !== 'object') return; const seat = r.seats.findIndex(s => s.id === p.id); if (seat < 0) return;
+      const e = War.act(b, seat, m.cmd); if (e) return this.fail(p, e); this.clock(r);
+    }
+    do_join(p, m) {
+      if (!this.mayMove(p)) return;
+      const r = this.rooms.get(clean(m.code, 5).toUpperCase());
+      if (!r) return this.fail(p, 'No room with that code. Check it with your host.');
+      this.tryJoin(p, r);
+    }
+    tryJoin(p, r) {
+      if (p.room === r.code) return;
+      const crew = this.group(p).filter(q => q.room !== r.code), free = r.slots.filter(s => !s).length;
+      if (r.phase !== 'waiting') return this.fail(p, 'That room has already started.');
+      if (free < crew.length) return this.fail(p, crew.length > 1 ? `Your group needs ${crew.length} spots, this room has ${free}.` : 'That room is full.');
+      crew.forEach(q => this.enter(q, r));
+    }
+    do_quick(p) {
+      if (!this.mayMove(p)) return;
+      const need = this.group(p).length;
+      const r = [...this.rooms.values()].filter(r => r.open && r.phase === 'waiting' && r.slots.filter(s => !s).length >= need)
+        .sort((a, b) => a.slots.filter(s => !s).length - b.slots.filter(s => !s).length)[0];
+      if (!r) return this.fail(p, 'No open room right now. Create one and others can join you.');
+      this.tryJoin(p, r);
+    }
+    enter(p, r) {
+      this.leaveRoom(p); const i = r.slots.indexOf(null); if (i < 0) return;
+      r.slots[i] = { id: p.id, ready: false }; p.room = r.code;
+      p.invites = p.invites.filter(v => v.code !== r.code);
+      this.say(r, null, p.name + ' joined'); this.check(r);
+    }
+    do_leave(p) { this.leaveRoom(p); }
+    leaveRoom(p) {
+      const r = p.room && this.rooms.get(p.room); p.room = null; if (!r) return;
+      const i = r.slots.findIndex(s => s && s.id === p.id); if (i >= 0) r.slots[i] = null;
+      const next = r.slots.find(s => s && !s.bot);
+      if (!next) { this.stop(r); this.rooms.delete(r.code); return; }
+      this.say(r, null, p.name + ' left');
+      if (r.host === p.id) { r.host = next.id; this.say(r, null, this.players.get(next.id).name + ' is the host now'); }
+      if (r.war && r.phase === 'battle') { const i = r.seats.findIndex(s => s.id === p.id); if (r.war.winner == null && i >= 0 && !r.war.players[i].out) { War.act(r.war, i, { a: 'giveup' }); this.clock(r); } } else if (r.phase === 'battle') this.reset(r); else this.check(r);
+    }
+    mine(p) { return p.room ? this.rooms.get(p.room) : null; }
+    hosted(p) { const r = this.mine(p); return r && r.host === p.id && r.phase !== 'battle' ? r : null; }
+    do_ready(p) {
+      const r = this.mine(p); if (!r || r.phase === 'battle') return;
+      const s = r.slots.find(s => s && s.id === p.id); s.ready = !s.ready; this.check(r);
+    }
+    do_move(p, m) {
+      const r = this.mine(p); if (!r || r.phase !== 'waiting') return;
+      const to = m.slot | 0, i = r.slots.findIndex(s => s && s.id === p.id);
+      if (to < 0 || to >= r.slots.length || r.slots[to]) return;
+      r.slots[to] = r.slots[i]; r.slots[i] = null;
+    }
+    do_mode(p, m) {
+      const r = this.hosted(p); if (!r || !Object.hasOwn(MODES, m.mode)) return;
+      const here = r.slots.filter(Boolean), size = MODES[m.mode].size;
+      if (here.length > size) return this.fail(p, `${MODES[m.mode].name} only fits ${size} players.`);
+      r.mode = m.mode; r.slots = here.concat(Array(size - here.length).fill(null)); this.unready(r); this.check(r);
+    }
+    do_time(p, m) { const r = this.hosted(p); if (!r || !Object.hasOwn(TIMES, m.time)) return; r.time = String(m.time); this.unready(r); this.check(r); }
+    do_map(p, m) { const r = this.hosted(p); if (!r) return; r.map = mapOf(m.map); this.unready(r); this.check(r); }
+    do_open(p, m) { const r = this.hosted(p); if (r) r.open = !!m.open; }
+    do_bot(p, m) {
+      const r = this.hosted(p); if (!r) return; const i = m.slot | 0;
+      if (i < 0 || i >= r.slots.length || r.slots[i]) return;
+      const used = r.slots.filter(s => s && s.bot).map(s => s.name), name = ['Ironclad', 'Hexer', 'Warden', 'Raider'].find(n => !used.includes(n));
+      const taken = r.slots.filter(Boolean).map(s => s.bot ? s.crest : this.players.get(s.id).crest);
+      r.slots[i] = { id: 'bot' + (++this.n), bot: true, name, crest: CRESTS.find(c => !taken.includes(c)) || 'eye', ready: true }; this.check(r);
+    }
+    do_kick(p, m) {
+      const r = this.hosted(p); if (!r || m.id === p.id) return;
+      const i = r.slots.findIndex(s => s && s.id === m.id); if (i < 0) return;
+      if (r.slots[i].bot) { r.slots[i] = null; return this.check(r); }
+      const q = this.players.get(m.id); this.leaveRoom(q); this.note(q, 'The host removed you from the room.');
+    }
+    do_chat(p, m) { const r = this.mine(p), t = clean(m.text, 160); if (r && t) this.say(r, p, t); }
+    say(r, p, text) { r.chat.push({ n: ++this.n, who: p ? p.name : null, crest: p ? p.crest : null, text }); if (r.chat.length > 40) r.chat.shift(); }
+    unready(r) { r.slots.forEach(s => { if (s && !s.bot) s.ready = false; }); }
+    stop(r) { clearInterval(r.timer); clearTimeout(r.tick); clearTimeout(r.botT); r.timer = null; r.war = null; }
+    reset(r) { this.stop(r); r.phase = 'waiting'; r.left = 0; this.unready(r); }
+    do_back(p) { const r = this.mine(p); if (r && r.phase === 'battle' && (!r.war || r.war.winner != null)) this.reset(r); }
+    check(r) {
+      const s = r.slots.filter(Boolean), go = s.length >= MODES[r.mode].min && s.every(x => x.ready);
+      if (go && r.phase === 'waiting') {
+        r.phase = 'count'; r.left = this.count;
+        r.timer = setInterval(() => { r.left--; if (r.left <= 0) this.fight(r); this.push(); }, 1000);
+      } else if (!go && r.phase === 'count') { clearInterval(r.timer); r.timer = null; r.phase = 'waiting'; r.left = 0; }
+    }
+    /* groups and invites */
+    do_invite(p, m) {
+      const q = this.players.get(m.id); if (!q || q === p || !q.name) return;
+      const r = this.mine(p); let v;
+      if (r) {
+        if (q.room === r.code) return;
+        if (!r.slots.includes(null)) return this.fail(p, 'Your room is full.');
+        v = { kind: 'room', code: r.code };
+      } else {
+        let g = p.party && this.parties.get(p.party);
+        if (!g) { g = { code: this.code(), leader: p.id, members: [p.id] }; this.parties.set(g.code, g); p.party = g.code; }
+        if (g.members.includes(q.id)) return;
+        if (g.members.length >= PARTY_MAX) return this.fail(p, 'Your group is full.');
+        v = { kind: 'group', code: g.code };
+      }
+      if (!q.invites.some(x => x.code === v.code) && q.invites.length < 5) q.invites.push({ ...v, from: p.name, crest: p.crest });
+      this.note(p, 'Invite sent to ' + q.name + '.');
+    }
+    do_answer(p, m) {
+      const v = p.invites.find(v => v.code === m.code); if (!v) return;
+      p.invites = p.invites.filter(x => x !== v); if (!m.yes) return;
+      if (v.kind === 'group') return this.joinParty(p, v.code);
+      const r = this.rooms.get(v.code); if (!r) return this.fail(p, 'That room is gone.');
+      if (this.mayMove(p)) this.tryJoin(p, r);
+    }
+    do_group(p) { if (!p.party) { const c = this.code(); this.parties.set(c, { code: c, leader: p.id, members: [p.id] }); p.party = c; } }
+    do_groupjoin(p, m) { this.joinParty(p, clean(m.code, 5).toUpperCase()); }
+    joinParty(p, code) {
+      const g = this.parties.get(code); if (!g) return this.fail(p, 'No group with that code.');
+      if (g.members.includes(p.id)) return;
+      if (g.members.length >= PARTY_MAX) return this.fail(p, 'That group is full.');
+      this.leaveParty(p); g.members.push(p.id); p.party = code;
+      g.members.forEach(i => { const q = this.players.get(i); if (q && q !== p) this.note(q, p.name + ' joined your group.'); });
+    }
+    do_groupleave(p) { this.leaveParty(p); }
+    leaveParty(p) {
+      const g = p.party && this.parties.get(p.party); p.party = null; if (!g) return;
+      g.members = g.members.filter(i => i !== p.id);
+      if (!g.members.length) return void this.parties.delete(g.code);
+      if (g.leader === p.id) g.leader = g.members[0];
+    }
+    /* what each player sees */
+    card(id) { const q = this.players.get(id); return { id, name: q.name, crest: q.crest, live: q.live }; }
+    view(p) {
+      const r = this.mine(p), g = p.party && this.parties.get(p.party);
+      return {
+        type: 'state', ack: p.ack,
+        me: { id: p.id, name: p.name, crest: p.crest }, invites: p.invites,
+        party: g ? { code: g.code, leader: g.leader, members: g.members.map(i => this.card(i)) } : null,
+        room: r ? { war0: r.war ? r.no : 0, war: r.war ? { ...War.view(r.war, r.seats.findIndex(s => s.id === p.id)), seat: r.seats.findIndex(s => s.id === p.id), left: Math.max(0, r.ends - Date.now()), clocks: r.clocks, away: r.seats.map(s => !s.bot && !!s.id && !(this.players.get(s.id) || {}).live) } : null, code: r.code, name: r.name, mode: r.mode, time: r.time, map: r.map, open: r.open, host: r.host, phase: r.phase, left: r.left, chat: r.chat, slots: r.slots.map(s => s && (s.bot ? { ...s } : { ...this.card(s.id), ready: s.ready })) } : null
+      };
+    }
+    lists() { return {
+      online: [...this.players.values()].filter(q => q.name && q.live).slice(0, 200).map(q => ({ id: q.id, name: q.name, crest: q.crest, at: !q.room ? 'menu' : (this.rooms.get(q.room) || {}).phase === 'battle' ? 'battle' : 'room' })),
+      rooms: [...this.rooms.values()].filter(r => r.open).sort((a, b) => b.at - a.at).slice(0, 100).map(r => ({ code: r.code, name: r.name, mode: r.mode, time: r.time, map: r.map, phase: r.phase, slots: r.slots.map(s => s && (s.bot ? s.crest : this.players.get(s.id).crest)), host: this.players.get(r.host).name }))
+    }; }
+    /* everybody only gets what changed for them: nothing at all, or their state with the new events; the player and room lists only when they changed, and never during a battle */
+    push() {
+      if (this.queued) return; this.queued = true;
+      setTimeout(() => {
+        this.queued = false; const L = this.lists(), on = JSON.stringify(L.online), rm = JSON.stringify(L.rooms);
+        for (const p of this.players.values()) {
+          if (!p.live) continue; const s = p.sent || (p.sent = { n: 0 }), v = this.view(p), w = v.room && v.room.war, left = w && w.left; if (w) w.left = 0; const key = JSON.stringify(v); if (w) w.left = left;
+          const busy = w && w.winner == null && s.on, a = !busy && s.on !== on, b = !busy && s.rm !== rm; if (s.key === key && !a && !b) continue;
+          s.key = key; if (a) { s.on = on; v.online = L.online; } if (b) { s.rm = rm; v.rooms = L.rooms; }
+          if (w) { const same = s.war === v.room.war0; if (!same) s.n = 0; const n = s.n; s.war = v.room.war0; s.n = w.n; w.events = w.events.filter(e => e.n > n); } else s.war = null;
+          this.send(p.id, v);
+        }
+      }, 15);
+    }
+  }
+  const api = { Hub, War, MODES, TIMES, LEVELS, THEMES, CRESTS, PARTY_MAX };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MW = api;
+})(typeof self !== 'undefined' ? self : this);
