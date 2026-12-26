@@ -7,6 +7,9 @@
   const show = (id, on) => { $(id).hidden = !on; };
   let S = null, me = { name: mem.get('name') || '', crest: CRESTS.includes(mem.get('crest')) ? mem.get('crest') : CRESTS[Math.random() * 6 | 0] };
   me.deck = (() => { try { const d = JSON.parse(mem.get('deck')); return MWB.okDeck(d) ? d : MWB.DECK.slice(); } catch (e) { return MWB.DECK.slice(); } })(); let draft = me.deck.slice();
+  /* a deck under construction is kept too, with its empty places */
+  const unfinished = () => { try { const d = JSON.parse(mem.get('draft')), l = d.filter(Boolean); return d.length === 8 && l.length < 8 && new Set(l).size === l.length && l.every(k => Object.hasOwn(MWB.CARDS, k) && !MWB.CARDS[k].token) ? d : null; } catch (e) { return null; } };
+  const tabGet = () => { try { return sessionStorage.mwOpen; } catch (e) { return null; } }, tabSet = v => { try { sessionStorage.mwOpen = v; } catch (e) { } };
   let online = false, sheet = null, pick = me.crest, cMode = 'duel', cOpen = true, cLevel = Object.hasOwn(LEVELS, mem.get('level') || '') ? mem.get('level') : 'easy', cMap = /^[0-3]$/.test(mem.get('map') || '') ? mem.get('map') : 'random', cTime = Object.hasOwn(TIMES, mem.get('time') || '') ? mem.get('time') : '10', lastReady = {}, lastLeft = 0, wasPhase = '';
   Art.sound.on = mem.get('mute') !== '1';
   const scene = new Art.Scene($('sky')); scene.set('home', me.crest);
@@ -31,7 +34,7 @@
     const wake = () => { if (!document.hidden && Date.now() - beat > 9000) { up = false; open(); } }; document.addEventListener('visibilitychange', wake); addEventListener('online', () => { up = false; open(); }); addEventListener('offline', () => { up = false; lost(); });
   }
   function got(m) {
-    if (m.type === 'hello') { online = true; if (me.name) send({ type: 'profile', ...me }); else openSheet('name'); return; }
+    if (m.type === 'hello') { online = true; if (me.name) { send({ type: 'profile', ...me }); if (!sheet && !S && tabGet() === 'deck') openSheet('deck'); } else openSheet('name'); return; }
     if (m.type === 'note') return toast(m.text, m.bad);
     if (m.type === 'state') { online = true; if (!m.me.name && me.name) send({ type: 'profile', ...me }); S = { ...S, ...m }; draw(); }
   }
@@ -39,10 +42,10 @@
 
   /* sheets */
   function openSheet(id) {
-    if (sheet) show(sheet, false); sheet = id; if (!id) return; show(id, true);
+    if (sheet) show(sheet, false); sheet = id; tabSet(id === 'deck' ? 'deck' : ''); if (!id) return; show(id, true);
     if (id === 'name') { $('nm').value = me.name; pick = me.crest; $('nameT').textContent = me.name ? 'Name and crest' : 'Choose your name'; $('nameGo').textContent = me.name ? 'Save' : 'Enter'; $('name').querySelector('[data-close]').hidden = !me.name; crests(); }
     if (id === 'create') { $('rn').value = me.name + "'s room"; if (S && S.party && S.party.members.length > 2 && cMode === 'duel') cMode = 'teams'; creator(); }
-    if (id === 'solo') { picker('sTime', cTime); levels(); maps('sMap', cMap); } if (id === 'side') $('sideFind').value = ''; if (id === 'deck') { draft = me.deck.slice(); swap = null; look = innerWidth > innerHeight ? draft[0] : null; tab = 'all'; deck(); $('all').scrollTop = 0; }
+    if (id === 'solo') { picker('sTime', cTime); levels(); maps('sMap', cMap); } if (id === 'side') $('sideFind').value = ''; if (id === 'deck') { draft = unfinished() || me.deck.slice(); swap = null; look = innerWidth > innerHeight ? draft[0] : null; tab = 'all'; deck(); $('all').scrollTop = 0; }
     if (S) draw(); if (matchMedia('(hover:hover)').matches) { const i = $(id).querySelector('input'); if (i) i.focus(); }
   }
   const crests = () => { $('crests').innerHTML = CRESTS.map(c => `<button type="button" data-crest="${c}" aria-pressed="${c === pick}">${Art.badge(c)}</button>`).join(''); };
@@ -64,10 +67,10 @@
     put('tabs', Object.keys(TABS).map(t => `<button type="button" data-tab="${t}" aria-pressed="${t === tab}">${TABS[t][0]}</button>`).join(''));
     const l = Object.keys(C).filter(k => !C[k].token && inDeck(k) < 0 && TABS[tab][1](C[k])).sort((a, b) => C[a].cost - C[b].cost); put('all', l.length ? l.map(k => War.card(k, `data-card="${k}"`, k === look ? 'look' : '')).join('') : '<p class="hint">All of these are in your deck.</p>');
     const B = (w, t, c) => `<button type="button" class="btn ${c || ''}" data-dk="${w}">${t}</button>`, i = look ? inDeck(look) : -1;
-    put('deckInfo', swap ? `<div><b>Swap in ${C[swap].name}</b><p>Tap the card in your deck that should go.</p></div>${B('no', 'Cancel')}` : look ? `<canvas class="pic" data-k="${look}"></canvas><div>${War.about(look)}</div>${i < 0 ? B('use', 'Use', 'red') : B('out', 'Take out')}` : `<div><p>${n < 8 ? `${8 - n} place${n < 7 ? 's' : ''} free. Your deck is saved once it has 8 cards.` : 'Drag a card into your deck, or tap it. Blue cards only attack buildings, yellow cards are spells.'}</p></div>`);
+    put('deckInfo', swap ? `<div><b>Swap in ${C[swap].name}</b><p>Tap the card in your deck that should go.</p></div>${B('no', 'Cancel')}` : look ? `<canvas class="pic" data-k="${look}"></canvas><div>${War.about(look)}</div>${i < 0 ? B('use', 'Use', 'red') : B('out', 'Take out')}` : `<div><p>${n < 8 ? `${8 - n} place${n < 7 ? 's' : ''} free. These cards are kept. Until you have 8, you play with your last full deck.` : 'Drag a card into your deck, or tap it. Blue cards only attack buildings, yellow cards are spells.'}</p></div>`);
     War.paint($('deck'), Art.COL[me.crest]);
   }
-  function saveDeck() { if (!holes() && draft.join() !== me.deck.join()) { me.deck = draft.slice(); mem.set('deck', JSON.stringify(draft)); send({ type: 'profile', ...me }); } deck(); }
+  function saveDeck() { mem.set('draft', JSON.stringify(draft)); if (!holes() && draft.join() !== me.deck.join()) { me.deck = draft.slice(); mem.set('deck', JSON.stringify(draft)); send({ type: 'profile', ...me }); } deck(); }
   function setCard(k, to) { // put card k into place `to`; the card that was there changes places or goes back
     const from = inDeck(k); if (to < 0) to = draft.indexOf(null); if (to < 0) { swap = look = k; return deck(); } const old = draft[to]; draft[to] = k; if (from >= 0 && from !== to) draft[from] = old; swap = null; look = k; Art.toll(392, .16, .5); saveDeck(); }
   function takeOut(k) { const i = inDeck(k); if (i >= 0) { draft[i] = null; look = k; swap = null; saveDeck(); } }
@@ -112,7 +115,7 @@
   const thumb = m => m === 'random' ? '<b class="q">?</b>' : `<img src="maps/t${m}.webp" alt="">`;
   const CLOCK = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.500"/><path d="M12 8v5l3.500 2M9 2h6"/></svg>';
   function room(r, my) {
-    if (sheet === 'create' || sheet === 'solo' || sheet === 'join' || sheet === 'grp' || sheet === 'deck' || (r.war && sheet)) openSheet(null);
+    if (sheet === 'create' || sheet === 'solo' || sheet === 'join' || sheet === 'grp' || (r.war && sheet)) openSheet(null);
     const host = r.host === my.id, wait = r.phase === 'waiting', mine = r.slots.find(s => s && s.id === my.id);
     $('rName').textContent = r.name; $('rMode').className = 'arrow' + (host ? '' : ' ro'); put('rMode', arrows(r.mode, host));
     if (sheet === 'map') { if (host) maps('rMap', r.map); else openSheet(null); } if (sheet === 'time') { if (host) picker('rTime', r.time); else openSheet(null); } put('rKeys', (host ? `<button class="pill mp" data-sheet="map" aria-label="Map ${mapName(r.map)}, change">${thumb(r.map)}<span>${mapName(r.map)}</span></button>` : `<span class="pill mp">${thumb(r.map)}<span>${mapName(r.map)}</span></span>`) + (host ? `<button class="pill clock" data-sheet="time" aria-label="Thinking time ${TIMES[r.time].name}, change">${CLOCK}${TIMES[r.time].name}</button>` : `<span class="pill clock">${CLOCK}${TIMES[r.time].name}</span>`) + `<button class="pill" data-copy="${r.code}" aria-label="Copy room code ${r.code}"><span class="cw">Code</span> <span class="code">${r.code}</span></button>` + (host ? `<button class="pill pub" data-open="${r.open ? 0 : 1}" aria-label="Switch to ${r.open ? 'private' : 'public'}">${r.open ? 'Public' : 'Private'}</button>` : `<span class="pill pub">${r.open ? 'Public' : 'Private'}</span>`));
@@ -134,7 +137,7 @@
     const b = e.target.closest('button'), d = b && b.dataset;
     if (!b) { if (e.target.classList.contains('sheet') && sheet === e.target.id && me.name) openSheet(null); else if (!sheet && S && !S.room && e.target.closest('body') && !e.target.closest('header,section,.acts,#toasts,#war')) { scene.ring(); Art.toll(); } return; }
     if ('close' in d) openSheet(null);
-    else if (d.go) { if (S && S.party && S.party.leader !== S.me.id) return toast('Your group leader picks the room.', true); if (!sheet) { scene.ring(.7); Art.toll(146, .4, 3); } openSheet(d.go); }
+    else if (d.go) { if (d.go !== 'deck' && S && S.party && S.party.leader !== S.me.id) return toast('Your group leader picks the room.', true); if (!sheet) { scene.ring(.7); Art.toll(146, .4, 3); } openSheet(d.go); }
     else if (d.sheet) openSheet(d.sheet);
     else if (b.closest('#deck')) tapDeck(b);
     else if (d.crest) { pick = d.crest; crests(); $('crests').querySelector(`[data-crest=${pick}]`).focus(); }
