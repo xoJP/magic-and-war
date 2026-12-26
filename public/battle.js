@@ -1,7 +1,7 @@
 /* Magic and War: battle rules. Pure functions on plain data, shared by server, bots and screens.
    Change balance in CARDS, WALLS and RULES. */
 (function (root) {
-  const RULES = { start: 4, every: 3 /* after so many turns of everyone comes an essence round */, bell: 100, shop: 5, gate: 1 /* turning a wall into a gate */, turn: 90, rounds: 80, hand: 3, deck: 8, pace: 1.5 /* everything on the battlefield is shown this much slower */ };
+  const RULES = { start: 4, every: 3 /* after so many turns of everyone comes an essence round */, bell: 100, shop: 5, gate: 1 /* turning a wall into a gate */, keep: 1 /* putting a card into the save slot */, turn: 90, rounds: 80, hand: 3, deck: 8, pace: 1.5 /* everything on the battlefield is shown this much slower */ };
   // cost, hp, dmg, move, range. air: can hit flying. siege: only attacks buildings.
   const T = (name, cost, hp, dmg, o) => ({ name, cost, hp, dmg, move: 1, range: 1, kind: 'troop', text: '', ...o });
   const B = (name, cost, hp, dmg, o) => T(name, cost, hp, dmg, { kind: 'building', move: 0, air: true, ...o });
@@ -45,16 +45,16 @@
     inferno: Z('Inferno', 5, { w: 4, h: 2, text: '30 damage in a 2x4 area.' }),
     factory: B('Essence Factory', 5, 30, 0, { gain: 2, text: 'Makes 2 essence every round.' }),
     waxking: T('Wax King', 7, 20, 5, { wax: 1, text: 'All your wax troops on the map are stronger while he lives.' }),
-    poacher: T('Poacher', 5, 10, 5, { range: 1, charges: 2, buffs: ['dmg5', 'hp10'], reach: 2, text: 'Trains 2 beasts and can ride one.' }),
-    banner: T('Standard Bearer', 5, 10, 0, { charges: 3, buffs: ['dmg10', 'hp10', 'both5'], reach: 2, text: 'Gives out 3 boosts to nearby troops.' }),
+    poacher: T('Poacher', 5, 10, 5, { range: 1, charges: 2, buffs: ['dmg5', 'hp10'], reach: 2, text: 'Trains 2 beasts, one boost each, and can ride one.' }),
+    banner: T('Standard Bearer', 5, 10, 0, { charges: 3, buffs: ['dmg10', 'hp10', 'both5'], reach: 2, text: 'Has 3 different boosts for nearby troops and gives each of them once. No troop gets the same one twice.' }),
     colossus: T('Wax Colossus', 6, 80, 15, { wax: 1, text: 'Leaves a Wax Soldier behind when it falls.' }),
     mountain: T('Mountain Giant', 6, 150, 30, { siege: true }),
     book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 30 life, 10 damage and 1 range. Works once per troop.' }),
-    egg: B('Ancient Egg', 6, 30, 0, { text: 'Hatch it whenever you want. Every essence round, up to 6, makes the Ancient Dragon one field longer, with 30 more life and 5 more damage.' }),
+    egg: B('Ancient Egg', 8, 30, 0, { text: 'Hatch it whenever you want. Every essence round, up to 6, makes the Ancient Dragon one field longer, with 30 more life and 5 more damage.' }),
     ancient: T('Ancient Dragon', 0, 30, 5, { range: 2, air: true, token: true, text: 'Crawls like a snake and attacks only from its head.' }),
     sin: B('Tower of Sin', 7, 40, 15, { range: 2, splash: 5, text: '5 damage around its target. Range 4 on an essence field.' }),
-    black: T('Black Knight', 7, 55, 20, { move: 2, text: 'Every kill heals half of its full life.' }),
-    golem: T('Golem', 10, 400, 25, { siege: true }),
+    black: T('Black Knight', 7, 55, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim.' }),
+    golem: T('Golem', 10, 400, 25, { siege: true, home: true, text: 'Can only be placed right next to your own bell.' }),
     anchoron: T('Anchoron', 15, 200, 30, { move: 0, range: 0, air: true, rite: true, text: 'Rises from your troop with the Book of Anchoron on the middle essence field. Adds its life and damage, and takes its steps and range.' })
   };
   const WALLS = [null, { hp: 30, cost: 1, dmg: 0, range: 0 }, { hp: 60, cost: 1, dmg: 5, range: 1 }, { hp: 90, cost: 2, dmg: 10, range: 1 }, { hp: 120, cost: 3, dmg: 10, range: 2 }];
@@ -126,7 +126,7 @@
     if (t.k === 'waxking') tune(b, t.o);
     if (t.k === 'colossus') spawn(b, t.o, 'waxsoldier', t.x, t.y);
     if (t.k === 'bell') lose(b, t.o);
-    if (by && by.k === 'black' && t.k !== 'rock') mend(b, by, Math.ceil(by.max / 2));
+    if (by && by.k === 'black' && t.k !== 'rock') mend(b, by, Math.ceil(t.max / 2));
     return true;
   }
   /* a player without a bell is out: everything they own disappears; the last side standing wins */
@@ -169,7 +169,9 @@
     return b.units.filter(t => t !== u && (way === 'jump' || !isB(t) && !t.body) && far(u, t) > 1 && near(b, u, t, reach(b, u))).map(t => { const e = spot(u, t), [stay, go] = way === 'pull' ? [u, t] : [{ x: e[0], y: e[1] }, u], c = DIR8.map(([x, y]) => ({ x: stay.x + x, y: stay.y + y })).filter(c => MAPS[b.map].has.has(c.x + ',' + c.y) && !at(b, c.x, c.y)).sort((p, q) => Math.hypot(p.x - go.x, p.y - go.y) - Math.hypot(q.x - go.x, q.y - go.y))[0]; return c && Math.hypot(c.x - go.x, c.y - go.y) > 0 ? [t, c] : null; }).filter(Boolean);
   }
   const middle = (b, x, y) => { const w = wellAt(b, x, y); return !!w && w[2] === 2; };
-  const buffable = (b, u) => u.left ? b.units.filter(t => t !== u && !foes(b, t.o, u.o) && !isB(t) && near(b, u, t, card(u).reach, true) && (u.k !== 'poacher' || card(t).beast)) : [];
+  /* every boost of a unit can be given once; a troop takes each boost of a Standard Bearer once in its life, a beast only one boost from Poachers */
+  const boosts = u => (card(u).buffs || []).filter(k => !(u.gave || []).includes(k)), mark = (u, k) => u.k === 'poacher' ? 'poacher' : u.k + ':' + k;
+  const buffable = (b, u, kind) => (kind ? boosts(u).includes(kind) : boosts(u).length) ? b.units.filter(t => t !== u && (kind ? [kind] : boosts(u)).some(k => !(t.got || []).includes(mark(u, k))) && !foes(b, t.o, u.o) && !isB(t) && near(b, u, t, card(u).reach, true) && (u.k !== 'poacher' || card(t).beast)) : [];
   const ridable = (b, u) => u.k === 'poacher' ? b.units.filter(t => t.o === u.o && card(t).beast && !t.rider && near(b, u, t, 1)) : [];
   const safe = (b, seat, x, y) => MAPS[b.map].seats.some((s, o) => s.safe.has(x + ',' + y) && foes(b, o, seat) && !b.players[o].out);
   const asides = (b, x, y) => DIR8.map(([X, Y]) => [x + X, y + Y]).filter(c => MAPS[b.map].has.has(c.join()) && !at(b, c[0], c[1]));
@@ -181,7 +183,7 @@
     } if (k === 'book') return b.units.filter(u => !foes(b, u.o, seat) && !isB(u) && !u.book && !safe(b, seat, u.x, u.y)).map(u => [u.x, u.y]);
     if (CARDS[k].rite) return b.units.filter(u => u.o === seat && !isB(u) && !card(u).rite && u.book && middle(b, u.x, u.y)).map(u => [u.x, u.y]);
     if (CARDS[k].kind === 'spell') return M.cells.filter(c => !safe(b, seat, c[0], c[1]));
-    const free = M.seats[seat].base.filter(([x, y]) => !at(b, x, y) && !(k === 'digger' && wellAt(b, x, y)));
+    const free = M.seats[seat].base.filter(([x, y]) => !at(b, x, y) && !(k === 'digger' && wellAt(b, x, y)) && !(CARDS[k].home && Math.max(Math.abs(x - M.seats[seat].bell[0]), Math.abs(y - M.seats[seat].bell[1])) > 1));
     if (CARDS[k].kind === 'building') for (const u of b.units) if (u.o === seat && !isB(u) && !u.body && wellAt(b, u.x, u.y) && asides(b, u.x, u.y).length) free.push([u.x, u.y]); // on an essence field that one of your troops holds; the troop steps aside
     return DEFENCE.has(k) ? free.concat(b.units.filter(u => u.k === 'wall' && u.o === seat && !u.gate).map(u => [u.x, u.y])) : free; // defence towers may also stand on a wall
   }
@@ -193,6 +195,8 @@
   const income = (b, o) => sources(b, o).reduce((s, q) => s + q[2], 0), untilEssence = b => RULES.every - (b.round - 1) % RULES.every;
 
   /* one command from the player whose turn it is; returns an error text or null */
+  /* the card at place i: 0 to 2 are the hand, 3 is the save slot */
+  const held = (P, i) => i === 3 ? P.kept : P.hand[i];
   function act(b, seat, m) { const e = play(b, seat, m); if (!e && m && (m.a === 'move' || m.a === 'hit' || m.a === 'hook') && b.winner == null) guard(b, get(b, m.id)); return e; }
   function play(b, seat, m) {
     if (b.winner != null) return 'The battle is over.'; if (m.a === 'giveup') { const mine = b.turn === seat; lose(b, seat, m.why === 'time' ? 'time' : 'quit'); if (mine && b.winner == null) endTurn(b); return null; }
@@ -200,11 +204,12 @@
     if (m.a === 'end') { endTurn(b); return null; }
     if (m.a === 'shop') { if (P.shop) return null; if (P.essence < RULES.shop) return 'Not enough essence.'; P.essence -= RULES.shop; P.shop = true; ev(b, 'shop', { o: seat }); return null; }
     if (m.a === 'wall') { const lv = Math.max(1, Math.min(4, m.lv | 0 || 1)), cost = wallCost(0, lv); if (P.essence < cost) return 'Not enough essence.'; if (!here(placeable(b, seat, 'wall'))) return 'Walls go in your wall zone or around an essence field you hold.'; P.essence -= cost; const n = wall(b, seat, x, y), w = WALLS[lv]; Object.assign(n, { tier: lv, hp: w.hp, max: w.hp, dmg: w.dmg, range: w.range }); ev(b, 'spawn', { id: n.id, x, y }); return null; }
+    if (m.a === 'keep') { const i = m.i | 0; if (P.kept) return 'Your save slot is taken.'; if (!P.hand[i]) return 'No such card.'; if (P.essence < RULES.keep) return 'Not enough essence.'; P.essence -= RULES.keep; P.kept = P.hand[i]; P.hand[i] = P.queue.shift(); return null; }
     if (m.a === 'card') {
-      const k = P.hand[m.i | 0], c = CARDS[k]; if (!c) return 'No such card.'; if (P.essence < c.cost) return 'Not enough essence.';
-      if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : 'That is outside your troop zone.';
+      const slot = (m.i | 0) === 3, k = held(P, m.i | 0), c = CARDS[k]; if (!c) return 'No such card.'; if (P.essence < c.cost) return 'Not enough essence.';
+      if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : 'That is outside your troop zone.';
       const push = c.kind === 'building' && (v => v && !isB(v) && v)(at(b, x, y)); if (push && !asides(b, x, y).some(q => q[0] === m.px && q[1] === m.py)) return 'Choose where your troop steps aside to.';
-      P.essence -= c.cost; P.hand[m.i | 0] = P.queue.shift(); P.queue.push(k); ev(b, 'card', { o: seat, k });
+      P.essence -= c.cost; if (slot) P.kept = null; else P.hand[m.i | 0] = P.queue.shift(); P.queue.push(k); ev(b, 'card', { o: seat, k });
       if (c.kind === 'spell') cast(b, seat, k, x, y, !!m.rot); else if (c.rite) rise(b, seat, at(b, x, y)); else { if (push) { push.x = m.px; push.y = m.py; ev(b, 'move', { id: push.id, path: [[x, y], [push.x, push.y]] }); } const w = at(b, x, y); if (w) b.units.splice(b.units.indexOf(w), 1); const n = spawn(b, seat, k, x, y); if (w) { n.wall = w.tier; n.hp += w.hp; n.max += w.max; } } return null;
     }
     if (!u || u.o !== seat) return 'Pick one of your own troops.';
@@ -216,9 +221,9 @@
     if (m.a === 'gate') { if (u.k !== 'wall') return 'Only a wall can become a gate.'; if (u.gate) return 'This is a gate already.'; if (P.essence < RULES.gate) return 'Not enough essence.'; P.essence -= RULES.gate; u.gate = true; ev(b, 'up', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'hatch') { if (u.k !== 'egg') return 'Only an egg can hatch.'; if (u.stun) return 'It is frozen.'; const n = u.age - 1; u.k = 'ancient'; u.len = 1 + n; u.body = []; u.dmg = 5 + 5 * n; u.range = 2; delete u.age; ev(b, 'hatch', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'raze') { if (u.k !== 'wall') return 'Only walls can be torn down.'; b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); return null; }
-    if (m.a === 'buff') { const f = Object.hasOwn(BUFFS, m.kind) && BUFFS[m.kind]; if (!f || !(card(u).buffs || []).includes(m.kind) || !buffable(b, u).includes(t)) return 'That troop is out of reach.'; u.left--; t.dmg += f.dmg; t.hp += f.hp; t.max += f.hp; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
+    if (m.a === 'buff') { const f = Object.hasOwn(BUFFS, m.kind) && BUFFS[m.kind]; if (!f || !(card(u).buffs || []).includes(m.kind) || !buffable(b, u, m.kind).includes(t)) return boosts(u).includes(m.kind) ? 'That troop is out of reach or has this boost already.' : 'This boost is already given.'; u.left--; u.gave = (u.gave || []).concat(m.kind); t.got = (t.got || []).concat(mark(u, m.kind)); t.up = (t.up || []).concat(m.kind); t.dmg += f.dmg; t.hp += f.hp; t.max += f.hp; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
     if (b.active && b.active !== u.id) return 'You already used another troop this turn.';
-    if (m.a === 'ride') { if (b.hits || !ridable(b, u).includes(t)) return 'No beast next to the Poacher.'; t.rider = true; t.hp += u.hp; t.max += u.max; t.dmg += u.dmg; b.units.splice(b.units.indexOf(u), 1); b.active = t.id; b.done = true; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
+    if (m.a === 'ride') { if (b.hits || !ridable(b, u).includes(t)) return 'No beast next to the Poacher.'; t.rider = true; if (u.got) t.got = (t.got || []).concat(u.got); if (u.up) t.up = (t.up || []).concat(u.up); t.hp += u.hp; t.max += u.max; t.dmg += u.dmg; b.units.splice(b.units.indexOf(u), 1); b.active = t.id; b.done = true; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
     if (m.a === 'move') { const p = moves(b, u).get(x + ',' + y); if (!p) return "It can't go there."; const f = [u.x, u.y]; if (u.len) { const was = u.body, body = [...p.slice(0, -1).reverse(), f, ...was].slice(0, u.len - 1); u.x = x; u.y = y; u.body = body; b.steps += p.n; used(b, u); ev(b, 'move', { id: u.id, path: [f].concat(p), body, was }); return null; } if (p.into) { const a = p.into, h = Math.min(u.hp, a.max - a.hp); b.units.splice(b.units.indexOf(u), 1); a.hp += h; b.active = u.id; b.done = true; ev(b, 'move', { id: u.id, path: [f].concat(p) }); ev(b, 'join', { id: u.id, to: a.id, x, y, d: h }); return null; } u.x = x; u.y = y; b.steps += p.n; used(b, u); if (card(u).slow || u.slow) u.rest = b.round + 1; ev(b, 'move', { id: u.id, path: [f].concat(p) }); return null; }
     if (m.a === 'hook') {
       const h = (m.way === 'pull' || m.way === 'jump') && hooks(b, u, m.way).find(v => v[0] === t); if (!h) return 'The harpoon cannot do that.'; b.hits++; used(b, u); const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1] });
@@ -235,7 +240,7 @@
   }
   /* Anchoron takes over the troop that called him: its life and damage on top of his own, its steps and its range */
   function rise(b, seat, u) {
-    b.units.splice(b.units.indexOf(u), 1); const n = { id: ++b.id, k: 'anchoron', o: seat, x: u.x, y: u.y, hp: CARDS.anchoron.hp + u.hp, max: CARDS.anchoron.hp + u.max, dmg: CARDS.anchoron.dmg + power(b, u), range: u.range, move: u.move || card(u).move, book: true, from: u.k }; if (card(u).slow) { n.slow = true; n.rest = u.rest; } if (u.stun) n.stun = true;
+    b.units.splice(b.units.indexOf(u), 1); const n = { id: ++b.id, k: 'anchoron', o: seat, x: u.x, y: u.y, hp: CARDS.anchoron.hp + u.hp, max: CARDS.anchoron.hp + u.max, dmg: CARDS.anchoron.dmg + power(b, u), range: u.range, move: u.move || card(u).move, book: true, from: u.k }; if (u.got) { n.got = u.got; n.up = u.up; } if (card(u).slow) { n.slow = true; n.rest = u.rest; } if (u.stun) n.stun = true;
     b.units.push(n); if (b.active === u.id) b.active = n.id; if (u.k === 'waxking') tune(b, seat); ev(b, 'summon', { id: n.id, from: u.id, x: n.x, y: n.y });
   }
   function cast(b, seat, k, x, y, rot) {
@@ -290,7 +295,8 @@
       if (best && best.v >= o.c.cost * 2.4) return { a: 'card', i: o.i, x: best.x, y: best.y };
     }
     { const o = opts.find(o => o.c.rite), c = o && placeable(b, seat, o.k)[0]; if (c) return { a: 'card', i: o.i, x: c[0], y: c[1] }; }
-    const bodies = opts.filter(o => o.c.kind !== 'spell' && !o.c.rite).sort((p, q) => q.c.cost - p.c.cost);
+    { const o = opts.find(o => o.c.home), c = o && placeable(b, seat, o.k)[0]; if (c) return { a: 'card', i: o.i, x: c[0], y: c[1] }; }
+    const bodies = opts.filter(o => o.c.kind !== 'spell' && !o.c.rite && !o.c.home).sort((p, q) => q.c.cost - p.c.cost);
     if (bodies.length && free.length) {
       const put = (o, c) => ({ a: 'card', i: o.i, x: c[0], y: c[1] });
       const tow = bodies.find(o => DEFENCE.has(o.k)), wl = tow && mine.filter(u => u.k === 'wall' && !u.gate).sort((p, q) => q.tier - p.tier)[0]; if (wl) return put(tow, [wl.x, wl.y]);
@@ -298,7 +304,7 @@
       { const o = bodies.find(o => o.k === 'digger'), goal = M.wells.filter(w => homeOf(b, w) < 0 && !troops.some(u => u.k === 'digger' && dist(u, { x: w[0], y: w[1] }) < 4)).sort((p, q) => dist({ x: p[0], y: p[1] }, own) - dist({ x: q[0], y: q[1] }, own))[0], g = goal && { x: goal[0], y: goal[1] }; if (o && g && troops.filter(u => u.k === 'digger').length < 2) { const c = placeable(b, seat, 'digger').sort((p, q) => dist({ x: p[0], y: p[1] }, g) - dist({ x: q[0], y: q[1] }, g))[0]; if (c) return put(o, c); } }
       if (danger.length || troops.length < 7 || E >= 12) { const o = bodies.find(o => !['repair', 'poacher'].includes(o.k)) || bodies[0], d = danger[0], spots = free.filter(c => !wellAt(b, c[0], c[1])).sort((p, q) => d ? dist({ x: p[0], y: p[1] }, d) - dist({ x: q[0], y: q[1] }, d) : o.c.kind === 'building' ? q[0] - p[0] : p[0] - q[0]); if (spots.length) return put(o, spots[0]); }
     }
-    for (const u of troops) if (u.left) { const l = buffable(b, u).filter(t => t.dmg > 0).sort((p, q) => q.hp - p.hp); if (l.length) return { a: 'buff', id: u.id, to: l[0].id, kind: card(u).buffs[u.left % 2] }; }
+    for (const u of troops) for (const kind of boosts(u)) { const l = buffable(b, u, kind).filter(t => t.dmg > 0).sort((p, q) => q.hp - p.hp); if (l.length) return { a: 'buff', id: u.id, to: l[0].id, kind }; }
     if (income(b, seat) > 1 && (E >= 6 || (danger.length && E >= 1))) { const w = mine.filter(u => (u.tier || u.wall) && (u.tier || u.wall) < 4 && WALLS[(u.tier || u.wall) + 1].cost <= E)[0]; if (w) return { a: 'up', id: w.id }; }
     { const e = mine.find(u => u.k === 'egg' && !u.stun && (u.age >= 4 || u.age > 1 && u.hp < u.max)); if (e) return { a: 'hatch', id: e.id }; }
     // the one troop that acts, or a tower that shoots by hand
@@ -318,7 +324,7 @@
     }
     return { a: 'end' };
   }
-  const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [] }) });
-  const api = { cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, think, view, okDeck, at, get, isB, wellAt };
+  const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
+  const api = { held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, think, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);
