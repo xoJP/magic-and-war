@@ -26,7 +26,8 @@ const MWWar = (() => {
   /* online, moves and hits are shown at once with the same rules the server uses; until it has confirmed them, older pictures from it are ignored */
   const SURE = new Set(['move', 'hit', 'wall', 'up', 'gate', 'raze', 'buff', 'ride', 'hook', 'hatch']); let pend = 0, solo = false;
   const play = cmd => { const id = api.send({ type: 'play', cmd }); if (!api.fast || !SURE.has(cmd.a) || !W) return; const w = JSON.parse(JSON.stringify(W)); w.events = []; if (MWB.act(w, W.seat, cmd)) return; pend = id; w.left = Math.max(0, ends - Date.now()); show(w, code, id, solo); };
-  const put = (id, h) => { if (wet[id] !== h) { wet[id] = h; $(id).innerHTML = h; paint($(id), col(W.seat)); for (const c of $(id).querySelectorAll('canvas[data-wl]')) wallPic(c, +c.dataset.wl); } };
+  let held = false, late = false, letGo = () => { }; // held: a finger is on a card, so the cards must not be redrawn under it
+  const put = (id, h) => { if (held && id === 'wHand') { late = true; return; } if (wet[id] !== h) { wet[id] = h; $(id).innerHTML = h; paint($(id), col(W.seat)); for (const c of $(id).querySelectorAll('canvas[data-wl]')) wallPic(c, +c.dataset.wl); } };
   const wallPic = (c, t) => { const d = Math.min(devicePixelRatio || 1, 2), w = c.width = Math.max(1, c.clientWidth * d), h = c.height = Math.max(1, c.clientHeight * d), p = Walls._paint({ t, m: 0, n: Array(8).fill(t), p: 0 }, col(W.seat)), H = p.height * .72, k = Math.min(w * .94 / p.width, h * .97 / H); c.getContext('2d').drawImage(p, 0, p.height * .22, p.width, H, (w - p.width * k) / 2, h - H * k, p.width * k, H * k); };
 
   const rockU = (u, broken) => ({ tier: (W.theme || 0) * 100 + (u.id % 3) * 10 + (broken || u.hp < u.max ? 1 : 0) });
@@ -62,9 +63,9 @@ const MWWar = (() => {
   const ask4 = () => { $('wquitP').textContent = solo ? 'The match ends and you go back to the menu.' : W.teams ? 'Your bell falls and your ally fights on alone.' : 'Your bell falls and you lose this match.'; $('wquitU').hidden = solo; $('wquit').hidden = false; $('wquit').querySelector('[data-q=no]').focus(); };
   function show(w, c, ack, alone) {
     if (w && code === c && ack < pend) return; solo = !!alone;
-    if (!w) { pend = 0; if (W) { W = null; $('wquit').hidden = true; code = null; $('war').hidden = $('wend').hidden = true; document.body.classList.remove('fight'); } return; }
+    if (!w) { pend = 0; if (W) { W = null; letGo(); $('wquit').hidden = true; code = null; $('war').hidden = $('wend').hidden = true; document.body.classList.remove('fight'); } return; }
     const fresh = !W || code !== c || w.n < seen; W = w; code = c; ends = Date.now() + w.left; clocks = w.clocks;
-    if (fresh) { V = new Map(w.units.map(u => [u.id, { ...u }])); colK = ''; seen = w.n; q = []; fx = []; busy = 0; sel = pre = null; over = false; wet = {}; geo = keep = hover = lit = null; lvl = 1; tv = w.turn; rv = w.round; pay = false; essWas = null; $('war').hidden = false; $('wend').hidden = true; document.body.classList.add('fight'); { const m = $('mapN'), n = m.cloneNode(); n.textContent = MAPNAMES[w.theme || 0]; m.replaceWith(n); } say(w.turn === w.seat ? 'Your turn' : w.players[w.turn].name + ' begins', w.turn !== w.seat ? 'them' : '', 'Break the enemy bell'); }
+    if (fresh) { letGo(); V = new Map(w.units.map(u => [u.id, { ...u }])); colK = ''; seen = w.n; q = []; fx = []; busy = 0; sel = pre = null; over = false; wet = {}; geo = keep = hover = lit = null; lvl = 1; tv = w.turn; rv = w.round; pay = false; essWas = null; $('war').hidden = false; $('wend').hidden = true; document.body.classList.add('fight'); { const m = $('mapN'), n = m.cloneNode(); n.textContent = MAPNAMES[w.theme || 0]; m.replaceWith(n); } say(w.turn === w.seat ? 'Your turn' : w.players[w.turn].name + ' begins', w.turn !== w.seat ? 'them' : '', 'Break the enemy bell'); }
     else { for (const e of w.events) if (e.n > seen) q.push({ ...e, unit: w.units.find(u => u.id === e.id) }); seen = w.n; if (!q.length) sync(); }
     if (sel && sel.t === 'unit' && !MWB.get(W, sel.id)) sel = null; if (sel && sel.t === 'card' && W.players[W.seat].hand[sel.i] !== sel.k) sel = pre = null; ui();
   }
@@ -148,13 +149,18 @@ const MWWar = (() => {
   function dragging() {
     const H = $('wHand'); let d = null; const ghost = document.createElement('canvas'); ghost.id = 'ghost'; ghost.hidden = true; document.body.append(ghost);
     const over = e => { const r = cv.getBoundingClientRect(), y = e.clientY - (e.pointerType === 'mouse' ? 0 : 36), f = $('free').getBoundingClientRect(); if (e.clientX < f.left || e.clientX > f.right || y < f.top || y > f.bottom + 6) return null; const m = toMap(e.clientX - r.left, y - r.top), c = geo.inv(...m); return geo.M.has.has(c.join()) ? { m, c } : null; };
-    H.addEventListener('pointerdown', e => { const b = e.target.closest('[data-h],[data-lv]'); if (b && !d && mine()) d = { b, x: e.clientX, y: e.clientY, id: e.pointerId, on: false }; });
-    H.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id || !geo) return;
-      if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 14) return; d.on = true; H.setPointerCapture(e.pointerId); const p = 184; ghost.width = ghost.height = p; const g2 = ghost.getContext('2d');
+    H.addEventListener('pointerdown', e => { const b = e.target.closest('[data-h],[data-lv]'); if (!b || d || !mine()) return; const v = d = { b, x: e.clientX, y: e.clientY, X: e.clientX, Y: e.clientY, id: e.pointerId, kind: e.pointerType, on: false }; held = true;
+      // tablets may swallow the end of a touch; the touched card itself still hears it
+      for (const k of ['touchend', 'touchcancel']) b.addEventListener(k, () => setTimeout(() => { if (d === v) end({ type: k === 'touchend' ? 'pointerup' : 'pointercancel', pointerId: v.id, pointerType: v.kind, clientX: v.X, clientY: v.Y }); }, 60), { once: true }); });
+    H.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id || !geo || !W) return; d.X = e.clientX; d.Y = e.clientY;
+      if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 14) return; d.on = true; try { H.setPointerCapture(e.pointerId); } catch (x) { } d.b.setAttribute('aria-pressed', 'true'); const p = 184; ghost.width = ghost.height = p; const g2 = ghost.getContext('2d');
         if (d.b.dataset.h) { const i = +d.b.dataset.h, k = W.players[W.seat].hand[i]; sel = { t: 'card', i, k }; Units.draw(g2, k, col(W.seat), p / 2, p * .92, p * .7 / Units.size(k)); } else { sel = { t: 'wall', lv: lvl = +d.b.dataset.lv }; const c = document.createElement('canvas'), w = Walls._paint({ t: lvl, m: 0, n: Array(8).fill(lvl), p: 0 }, col(W.seat)); g2.drawImage(w, (p - w.width) / 2, p * .95 - w.height); } pre = null; ui(); ghost.hidden = false; }
       ghost.style.transform = `translate(${e.clientX}px,${e.clientY - (e.pointerType === 'mouse' ? 0 : 36)}px)`; const o = over(e); hover = o ? o.c : null; ghost.className = o ? '' : 'no'; if (sel && sel.t === 'card' && CARDS[sel.k].kind === 'spell') pre = o && MWB.placeable(W, W.seat, sel.k).some(c => c.join() === o.c.join()) ? o.c : null; });
-    const end = e => { if (!d || e.pointerId !== d.id) return; const on = d.on; d = null; if (!on) return; ghost.hidden = true; const o = e.type === 'pointerup' ? over(e) : null, wall = sel && sel.t === 'wall'; hover = null; if (o && sel) { const n = sel; tap(...o.m); if (!wall && sel && sel !== n && sel.t === 'unit') sel = null; } if (!wall && !(sel && sel.push)) sel = pre = null; ui(); };
-    H.addEventListener('pointerup', end); H.addEventListener('pointercancel', end);
+    const end = e => { if (!d || e.pointerId !== d.id) return; const on = d.on; d = null; held = false; ghost.hidden = true; if (!W) return; if (!on) { if (late) { late = false; setTimeout(() => W && ui(), 90); } return; } late = false; const o = e.type === 'pointerup' ? over(e) : null, wall = sel && sel.t === 'wall'; hover = null; if (o && sel) { const n = sel; tap(...o.m); if (!wall && sel && sel !== n && sel.t === 'unit') sel = null; } if (!wall && !(sel && sel.push)) sel = pre = null; ui(); };
+    addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    // whatever happens, no picture may stay behind: a new touch, leaving the match or the app always lets go
+    letGo = () => { if (d) end({ type: 'pointercancel', pointerId: d.id }); held = false; ghost.hidden = true; };
+    addEventListener('pointerdown', e => { if (d && (e.isPrimary || e.pointerId === d.id)) letGo(); }, true); H.addEventListener('lostpointercapture', e => { if (e.target !== H) return; const v = d; setTimeout(() => { if (v && d === v) letGo(); }, 150); }); addEventListener('blur', () => letGo()); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   }
 
   /* input */
