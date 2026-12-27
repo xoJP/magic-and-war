@@ -14,7 +14,7 @@
     master: { name: 'Game Master', size: 4, min: 2, teams: false, gm: true, text: 'Free for all for up to four. You host, watch and see every deck' }
   };
   /* thinking time. min: minutes each player has for the whole battle, like a chess clock; 0: a fixed time per turn instead */
-  const TIMES = { 3: { name: '3 min', min: 3 }, 5: { name: '5 min', min: 5 }, 10: { name: '10 min', min: 10 }, 20: { name: '20 min', min: 20 }, turn: { name: '90 s a turn', min: 0 } }, LEVELS = { easy: { name: 'Easy', cards: 1, nap: .35 }, normal: { name: 'Normal', cards: 2, nap: .1 }, hard: { name: 'Hard', cards: 25, nap: 0 } }, THEMES = ['Greenlands', 'Frozen Lake', 'Ashlands', 'Desert Ruins'], mapOf = m => /^[0-3]$/.test(String(m)) ? String(m) : 'random', timeOf = t => Object.hasOwn(TIMES, t) ? String(t) : '10';
+  const TIMES = { 3: { name: '3 min', min: 3 }, 5: { name: '5 min', min: 5 }, 10: { name: '10 min', min: 10 }, 20: { name: '20 min', min: 20 }, turn: { name: '90 s a turn', min: 0 } }, LEVELS = { easy: { name: 'Easy', cards: 1, acts: 1, nap: .35 }, normal: { name: 'Normal', cards: 2, acts: 2, nap: .1 }, hard: { name: 'Hard', cards: 25, acts: 3, nap: 0 } }, THEMES = ['Greenlands', 'Frozen Lake', 'Ashlands', 'Desert Ruins'], mapOf = m => /^[0-3]$/.test(String(m)) ? String(m) : 'random', timeOf = t => Object.hasOwn(TIMES, t) ? String(t) : '10';
   const CRESTS = ['flame', 'moon', 'sun', 'sword', 'crown', 'eye'];
   const PARTY_MAX = 4;
   const clean = (s, n) => String(s == null ? '' : s).normalize('NFKC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -102,7 +102,7 @@
       const friend = r.seats.some((s, i) => !s.bot && !War.foes(b, i, seat)), lv = LEVELS[friend ? 'hard' : r.level || 'normal'], nap = Math.random() < lv.nap; let n = 0, cards = 0;
       const wait = first => { const slow = r.clocks && r.clocks[seat] < this.minute / 2 ? .25 : 1; r.botT = setTimeout(go, Math.max(0, r.free - Date.now()) + this.pace * slow * (first ? 1.3 : .8 + Math.random() * .7)); };
       const go = () => {
-        if (r.war !== b || b.winner != null || b.turn !== seat) return; let m = ++n > 25 ? { a: 'end' } : War.think(b, seat, cards >= lv.cards); if (nap && (m.a === 'move' || m.a === 'hit')) m = { a: 'end' };
+        if (r.war !== b || b.winner != null || b.turn !== seat) return; let m = ++n > 25 ? { a: 'end' } : War.think(b, seat, cards >= lv.cards); if ((m.a === 'move' || m.a === 'hit') && (nap || b.acts >= lv.acts && !(m.id in (m.a === 'move' ? b.moved : b.struck)))) m = { a: 'end' };
         if (['card', 'wall', 'up', 'shop'].includes(m.a)) cards++; const mark = r.mark; if (War.act(b, seat, m)) War.act(b, seat, { a: 'end' }); this.clock(r); this.push(); if (r.mark === mark && b.winner == null) wait();
       }; wait(true);
     }

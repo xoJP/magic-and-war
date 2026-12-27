@@ -1,7 +1,7 @@
 /* Magic and War: battle rules. Pure functions on plain data, shared by server, bots and screens.
    Change balance in CARDS, WALLS and RULES. */
 (function (root) {
-  const RULES = { start: 4, every: 3 /* after so many turns of everyone comes an essence round */, bell: 100, shop: 5, gate: 1 /* turning a wall into a gate */, keep: 1 /* putting a card into the save slot */, turn: 90, rounds: 80, hand: 3, deck: 8, pace: 1.5 /* everything on the battlefield is shown this much slower */ };
+  const RULES = { start: 4, every: 3 /* after so many turns of everyone comes an essence round */, bell: 100, shop: 5, gate: 1 /* turning a wall into a gate */, acts: 3 /* actions per turn */, keep: 1 /* putting a card into the save slot */, turn: 90, rounds: 80, hand: 3, deck: 8, pace: 1.5 /* everything on the battlefield is shown this much slower */ };
   // cost, hp, dmg, move, range. air: can hit flying. siege: only attacks buildings.
   const T = (name, cost, hp, dmg, o) => ({ name, cost, hp, dmg, move: 1, range: 1, kind: 'troop', text: '', ...o });
   const B = (name, cost, hp, dmg, o) => T(name, cost, hp, dmg, { kind: 'building', move: 0, air: true, ...o });
@@ -92,7 +92,7 @@
   const ev = (b, t, o) => { b.events.push({ n: ++b.n, t, ...o }); if (b.events.length > 60) b.events.shift(); };
 
   function make(map, players, rnd = Math.random, teams = null) {
-    const M = MAPS[map], b = { map, teams, order: teams ? [0, 2, 1, 3] : players.map((_, i) => i), theme: rnd() * 4 | 0, n: 0, id: 0, round: 1, turn: 0, mover: null, hitter: null, steps: 0, hits: 0, winner: null, units: [], events: [], players: [] };
+    const M = MAPS[map], b = { map, teams, order: teams ? [0, 2, 1, 3] : players.map((_, i) => i), theme: rnd() * 4 | 0, n: 0, id: 0, round: 1, turn: 0, acts: 0, moved: {}, struck: {}, last: null, winner: null, units: [], events: [], players: [] };
     players.forEach((p, i) => {
       if (!p) { b.players.push({ name: '', crest: 'eye', essence: 0, shop: false, hand: [], queue: [], out: true, empty: true }); return; }
       const d = (okDeck(p.deck) ? p.deck : STARTER).slice(); for (let j = d.length - 1; j > 0; j--) { const k = rnd() * (j + 1) | 0;[d[j], d[k]] = [d[k], d[j]]; }
@@ -141,7 +141,8 @@
   const canHit = (b, u, t) => { const c = card(u); return foes(b, t.o, u.o) && !(card(t).fly && !(c.fly || c.range > 1 || c.rite || isB(u))) && !(c.siege && !isB(t)); };
 
   /* what a unit may do, also used to light up fields on screen */
-  /* every turn one troop moves and one troop attacks: the same one or two different ones (b.mover, b.hitter), in any order and one by one: hits in CARDS = attacks per turn (1 if missing) */
+  /* every turn has three actions. One action is the move of one troop (all of its steps) or the attack of one troop or tower; everybody can move once and attack once per turn.
+     b.moved: steps used by each troop that moved, b.struck: hits used by each that attacked. hits in CARDS = attacks within one action (1 if missing) */
   /* steps go in all eight directions, but nobody squeezes through between two walls that touch at a corner */
   const DIR8 = DIR.concat([[1, 1], [1, -1], [-1, 1], [-1, -1]]), isWall = (b, x, y) => { const u = at(b, x, y); return !!u && (u.k === 'wall' || u.k === 'rock' || !!u.wall); }, shut = (b, x, y, dx, dy) => !!(dx && dy) && isWall(b, x + dx, y) && isWall(b, x, y + dy);
   /* range is a circle, so it also counts at a slant: 1 = all eight fields around, 2 = up to two fields away ... */
@@ -150,7 +151,8 @@
   const solid = (b, x, y) => { const w = at(b, x, y); return !!w && (w.k === 'wall' || w.k === 'rock' || !!w.wall); };
   const sees = (b, f, t) => { const X = t.x - f.x, Y = t.y - f.y, n = Math.max(Math.abs(X), Math.abs(Y)) * 10; for (let i = 1; i < n; i++) { const px = X * i / n, py = Y * i / n, x = Math.round(px), y = Math.round(py); if (Math.abs(Math.abs(px - Math.floor(px)) - .5) < .001 && Math.abs(Math.abs(py - Math.floor(py)) - .5) < .001) { if (solid(b, f.x + Math.floor(px), f.y + Math.ceil(py)) && solid(b, f.x + Math.ceil(px), f.y + Math.floor(py))) return false; continue; } if ((x || y) && (x !== X || y !== Y) && solid(b, f.x + x, f.y + y)) return false; } return true; };
   const near1 = (b, f, t, r, fly) => { if (f.k === 'ancient' && !sees(b, f, t)) return false; const x = f.x - t.x, y = f.y - t.y; return x * x + y * y <= (r + .5) * (r + .5) && !(r === 1 && !fly && shut(b, f.x, f.y, -x, -y)); };
-  const stepsLeft = (b, u) => b.mover && b.mover !== u.id ? 0 : speed(b, u) - b.steps, hitsLeft = (b, u) => b.hitter && b.hitter !== u.id ? 0 : (card(u).hits || 1) - b.hits;
+  const actsLeft = b => RULES.acts - b.acts, stepsLeft = (b, u) => u.id in b.moved ? speed(b, u) - b.moved[u.id] : actsLeft(b) > 0 ? speed(b, u) : 0, hitsLeft = (b, u) => u.id in b.struck ? (card(u).hits || 1) - b.struck[u.id] : actsLeft(b) > 0 ? card(u).hits || 1 : 0;
+  const spent = (b, map, u, n) => { if (!(u.id in map)) { map[u.id] = 0; b.acts++; } map[u.id] += n; b.last = u.id; };
   /* fields one passes without using a step: the own side's gates, for ground troops. Nobody can stop there. Flying troops go over everything, every field is a step; they can also stop over walls and rocks */
   const passes = (b, u, w) => !!w && !flies(u) && !!w.gate && !foes(b, w.o, u.o), hover = (b, u, w, x, y) => flies(u) && (w.k === 'wall' || w.k === 'rock') && !b.units.some(v => v !== u && !isB(v) && on(v, x, y));
   function moves(b, u) {
@@ -226,14 +228,14 @@
     if (m.a === 'hatch') { if (u.k !== 'egg') return 'Only an egg can hatch.'; if (u.stun) return 'It is frozen.'; const n = u.age - 1; u.k = 'ancient'; u.len = 1 + n; u.body = []; u.dmg = 5 + 5 * n; u.range = 2; delete u.age; ev(b, 'hatch', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'raze') { if (u.k !== 'wall') return 'Only walls can be torn down.'; b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'buff') { const f = Object.hasOwn(BUFFS, m.kind) && BUFFS[m.kind]; if (!f || !(card(u).buffs || []).includes(m.kind) || !buffable(b, u, m.kind).includes(t)) return boosts(u).includes(m.kind) ? 'That troop is out of reach or has this boost already.' : 'This boost is already given.'; u.left--; u.gave = (u.gave || []).concat(m.kind); t.got = (t.got || []).concat(mark(u, m.kind)); t.up = (t.up || []).concat(m.kind); t.dmg += f.dmg; t.hp += f.hp; t.max += f.hp; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
-    if (m.a === 'ride') { if (b.mover && b.mover !== u.id) return 'Another troop already moved this turn.'; if (!ridable(b, u).includes(t)) return 'No beast next to the Poacher.'; t.rider = true; if (u.got) t.got = (t.got || []).concat(u.got); if (u.up) t.up = (t.up || []).concat(u.up); t.hp += u.hp; t.max += u.max; t.dmg += u.dmg; b.units.splice(b.units.indexOf(u), 1); b.mover = t.id; b.steps = 99; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
-    if (m.a === 'move') { if (b.mover && b.mover !== u.id) return 'Another troop already moved this turn.'; const p = moves(b, u).get(x + ',' + y); if (!p) return "It can't go there."; const f = [u.x, u.y]; if (u.len) { const was = u.body, body = [...p.slice(0, -1).reverse(), f, ...was].slice(0, u.len - 1); u.x = x; u.y = y; u.body = body; b.steps += p.n; b.mover = u.id; ev(b, 'move', { id: u.id, path: [f].concat(p), body, was }); return null; } if (p.into) { const a = p.into, h = Math.min(u.hp, a.max - a.hp); b.units.splice(b.units.indexOf(u), 1); a.hp += h; b.mover = u.id; b.steps = 99; ev(b, 'move', { id: u.id, path: [f].concat(p) }); ev(b, 'join', { id: u.id, to: a.id, x, y, d: h }); return null; } u.x = x; u.y = y; b.steps += p.n; b.mover = u.id; if (card(u).slow || u.slow) u.rest = b.round + 1; ev(b, 'move', { id: u.id, path: [f].concat(p) }); return null; }
+    if (m.a === 'ride') { if (!(u.id in b.moved) && actsLeft(b) < 1) return 'Your 3 actions are used.'; if (!ridable(b, u).includes(t)) return 'No beast next to the Poacher.'; t.rider = true; if (u.got) t.got = (t.got || []).concat(u.got); if (u.up) t.up = (t.up || []).concat(u.up); t.hp += u.hp; t.max += u.max; t.dmg += u.dmg; b.units.splice(b.units.indexOf(u), 1); spent(b, b.moved, u, 0); b.moved[t.id] = 99; b.last = t.id; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
+    if (m.a === 'move') { if (stepsLeft(b, u) <= 0 && speed(b, u) > 0) return u.id in b.moved ? 'It moved already this turn.' : 'Your 3 actions are used.'; const p = moves(b, u).get(x + ',' + y); if (!p) return "It can't go there."; const f = [u.x, u.y]; if (u.len) { const was = u.body, body = [...p.slice(0, -1).reverse(), f, ...was].slice(0, u.len - 1); u.x = x; u.y = y; u.body = body; spent(b, b.moved, u, p.n); ev(b, 'move', { id: u.id, path: [f].concat(p), body, was }); return null; } if (p.into) { const a = p.into, h = Math.min(u.hp, a.max - a.hp); b.units.splice(b.units.indexOf(u), 1); a.hp += h; spent(b, b.moved, u, 99); ev(b, 'move', { id: u.id, path: [f].concat(p) }); ev(b, 'join', { id: u.id, to: a.id, x, y, d: h }); return null; } u.x = x; u.y = y; spent(b, b.moved, u, p.n); if (card(u).slow || u.slow) u.rest = b.round + 1; ev(b, 'move', { id: u.id, path: [f].concat(p) }); return null; }
     if (m.a === 'hook') {
-      const h = (m.way === 'pull' || m.way === 'jump') && hooks(b, u, m.way).find(v => v[0] === t); if (!h) return 'The harpoon cannot do that.'; b.hits++; b.hitter = u.id; const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1] });
+      const h = (m.way === 'pull' || m.way === 'jump') && hooks(b, u, m.way).find(v => v[0] === t); if (!h) return 'The harpoon cannot do that.'; spent(b, b.struck, u, 1); const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1] });
       if (foes(b, t.o, seat) && !isB(t) && hurt(b, t, power(b, u), u)) return null; const g = m.way === 'pull' ? t : u, c = h[1], f = [g.x, g.y]; g.x = c.x; g.y = c.y; ev(b, 'move', { id: g.id, path: [f, [c.x, c.y]] }); if (g === t) guard(b, t); return null;
     }
     if (m.a === 'hit') {
-      const c = card(u), l = targets(b, u); if (b.hitter && b.hitter !== u.id) return 'Another troop already attacked this turn.'; if (c.boom ? !l.length : !l.includes(t)) return 'No target in reach.'; b.hits++; b.hitter = u.id;
+      const c = card(u), l = targets(b, u); if (hitsLeft(b, u) <= 0) return u.id in b.struck ? 'It attacked already this turn.' : 'Your 3 actions are used.'; if (c.boom ? !l.length : !l.includes(t)) return 'No target in reach.'; spent(b, b.struck, u, 1);
       if (c.boom) { ev(b, 'boom', { id: u.id, x: u.x, y: u.y }); b.units.splice(b.units.indexOf(u), 1); l.forEach(v => hurt(b, v, c.boom + u.dmg, null)); return null; }
       if (isB(u)) { fire(b, u, [t].concat(c.all ? l.filter(v => v !== t && v.k !== 'rock') : [])); return null; }
       if (c.fire) { const F = line(b, u, t), e = F[F.length - 1][1], d = power(b, u); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, d, u, z)); return null; }
@@ -245,7 +247,7 @@
   /* Anchoron takes over the troop that called him: its life and damage on top of his own, its steps and its range */
   function rise(b, seat, u) {
     b.units.splice(b.units.indexOf(u), 1); const n = { id: ++b.id, k: 'anchoron', o: seat, x: u.x, y: u.y, hp: CARDS.anchoron.hp + u.hp, max: CARDS.anchoron.hp + u.max, dmg: CARDS.anchoron.dmg + power(b, u), range: u.range, move: u.move || card(u).move, book: true, from: u.k }; if (u.got) { n.got = u.got; n.up = u.up; } if (card(u).slow) { n.slow = true; n.rest = u.rest; } if (u.stun) n.stun = true;
-    b.units.push(n); if (b.mover === u.id) b.mover = n.id; if (b.hitter === u.id) b.hitter = n.id; if (u.k === 'waxking') tune(b, seat); ev(b, 'summon', { id: n.id, from: u.id, x: n.x, y: n.y });
+    b.units.push(n); for (const m of [b.moved, b.struck]) if (u.id in m) m[n.id] = m[u.id]; if (b.last === u.id) b.last = n.id; if (u.k === 'waxking') tune(b, seat); ev(b, 'summon', { id: n.id, from: u.id, x: n.x, y: n.y });
   }
   function cast(b, seat, k, x, y, rot) {
     const A = area(b, k, x, y, rot), hit = u => u.k !== 'bell' && A.some(c => on(u, c[0], c[1])); ev(b, 'spell', { k, x, y, cells: A });
@@ -274,7 +276,7 @@
       const wall = u.k === 'wall'; if (wall && u.shot) { delete u.shot; continue; } if (u.stun || tired(u) || !b.units.includes(u)) continue; const l = b.units.filter(t => (wall || !isB(t)) && inReach(b, u, t)).sort((p, q) => isB(p) - isB(q) || p.hp - q.hp); if (l.length) { if (!wall) tire(u); fire(b, u, l); }
     }
     b.units.forEach(u => { if (u.o === o) { if (u.stun > 1) u.stun = 1; else delete u.stun; } }); if (b.winner != null) return;
-    let next = false; { const i = b.order.indexOf(o), n = b.order.length; let k = 1; while (k < n && b.players[b.order[(i + k) % n]].out) k++; if (i + k >= n) { b.round++; next = true; } b.turn = b.order[(i + k) % n]; } b.mover = b.hitter = null; b.steps = b.hits = 0; const s = b.turn;
+    let next = false; { const i = b.order.indexOf(o), n = b.order.length; let k = 1; while (k < n && b.players[b.order[(i + k) % n]].out) k++; if (i + k >= n) { b.round++; next = true; } b.turn = b.order[(i + k) % n]; } b.acts = 0; b.moved = {}; b.struck = {}; b.last = null; const s = b.turn;
     if (b.round > RULES.rounds && !b.clocked) { const H = {}; b.units.forEach(u => { if (u.k === 'bell') H[side(b, u.o)] = (H[side(b, u.o)] || 0) + u.hp; }); const l = Object.entries(H).sort((p, q) => q[1] - p[1]); b.winner = l.length > 1 && l[0][1] === l[1][1] ? -1 : +l[0][0]; ev(b, 'win', { o: b.winner }); return; }
     if (next && (b.round - 1) % RULES.every === 0) { b.units.forEach(u => { delete u.auto; if (u.k === 'egg' && u.age < 7) { u.age++; u.hp += 30; u.max += 30; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l }); }
     ev(b, 'turn', { o: s }); if (b.round === 1) return;
@@ -333,6 +335,6 @@
     return { a: 'end' };
   }
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, think, view, okDeck, at, get, isB, wellAt };
+  const api = { actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, think, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);
