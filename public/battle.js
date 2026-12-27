@@ -34,9 +34,9 @@
     harpoon: T('Harpooner', 4, 20, 10, { range: 3, air: true, hook: true, text: 'Pull: drags a troop to him. Jump: drags himself to a wall, rock, building or troop.' }),
     olddragon: T('Old Dragon', 4, 90, 0, { text: 'Too old to fight, but very hard to get past.' }),
     catapult: T('Catapult', 4, 45, 20, { range: 4, siege: true }),
-    tesla: B('Tesla Tower', 4, 35, 5, { range: 2, all: true, text: 'Hits every enemy in range and shocks one of them: it cannot do anything for a turn.' }),
-    bowtower: B('Archer Tower', 4, 30, 5, { range: 3 }),
-    firetower: B('Inferno Tower', 4, 30, 15, { fire: true, range: 2 }),
+    tesla: B('Tesla Tower', 4, 35, 5, { range: 1, all: true, text: 'Hits every enemy in range and shocks one of them: it cannot do anything for a turn.' }),
+    bowtower: B('Archer Tower', 4, 30, 5, { range: 2 }),
+    firetower: B('Inferno Tower', 4, 30, 15, { fire: true, range: 1 }),
     heal: Z('Healing', 4, { w: 2, h: 2, text: 'Heals your troops in a 2x2 area by 20.' }),
     bolt: Z('Lightning', 4, { w: 1, h: 1, text: '50 damage to one field.' }),
     waxdragon: T('Wax Dragon', 4, 15, 10, { fire: true, range: 2, fly: true, air: true, wax: 1 }),
@@ -314,8 +314,8 @@
     if (k === 'tornado') { const c = { x, y }; b.units.filter(u => foes(b, u.o, seat) && !isB(u) && !u.body && !card(u).noPull && !safe(b, seat, u.x, u.y) && Math.max(Math.abs(u.x - x), Math.abs(u.y - y)) <= 2).sort((p, q) => dist(p, c) - dist(q, c)).forEach(u => { const s = area(b, k, x, y).filter(([X, Y]) => !at(b, X, Y)).map(([X, Y]) => ({ x: X, y: Y })).sort((p, q) => dist(p, c) - dist(q, c))[0]; if (s && dist(s, c) < dist(u, c)) { const f = [u.x, u.y]; u.x = s.x; u.y = s.y; ev(b, 'move', { id: u.id, path: [f, [s.x, s.y]] }); } }); }
   }
   /* guarded walls shoot by themselves the moment an enemy troop comes into their range or fights there, once per round, or at the end of their owner's turn.
-     Towers never do (JP, 27.12.2026): each of their shots is an attack their owner makes, one of the three actions */
-  const inReach = (b, w, t) => t.k !== 'rock' && canHit(b, w, t) && near(b, w, t, reach(b, w)), tired = w => w.k !== 'wall' || w.shot, tire = w => { w.shot = true; };
+     Towers do that only once between two essence rounds; every other shot is an attack their owner makes, one of the three actions */
+  const inReach = (b, w, t) => t.k !== 'rock' && canHit(b, w, t) && near(b, w, t, reach(b, w)), tired = w => w.k === 'wall' ? w.shot : w.auto, tire = w => { if (w.k === 'wall') w.shot = true; else w.auto = true; };
   function fire(b, w, l) { const was = gun; gun = w.o; try { shoot(b, w, l); } finally { gun = was; } }
   function shoot(b, w, l) {
     const c = card(w); if (c.fire) { const F = line(b, w, l[0]), e = F[F.length - 1][1]; ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, power(b, w), null, z)); return; } let froze = !c.all; for (const t of c.all ? l : [l[0]]) { if (!b.units.includes(t)) continue; const z = spot(w, t); ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: z[0], ty: z[1] }); const by = c.splash ? b.units.filter(v => v !== t && v.k !== 'rock' && foes(b, v.o, w.o) && cells(v).some(q => Math.max(Math.abs(q[0] - z[0]), Math.abs(q[1] - z[1])) <= 1)) : []; const dead = hurt(b, t, power(b, w), null, z); if (!dead && !froze && !isB(t) && !card(t).noFreeze) { froze = true; t.stun = b.turn === t.o ? 2 : 1; t.shock = true; ev(b, 'stun', { id: t.id, x: t.x, y: t.y, shock: true }); } by.forEach(v => b.units.includes(v) && hurt(b, v, c.splash, null)); }
@@ -327,7 +327,7 @@
   }
   function endTurn(b) {
     const o = b.turn;
-    // walls with archers shoot by themselves
+    // towers and walls with archers shoot by themselves
     for (const u of b.units.filter(u => u.o === o && isB(u) && u.dmg > 0)) {
       if (b.winner != null) return;
       const wall = u.k === 'wall'; if (wall && u.shot) { delete u.shot; continue; } if (u.stun || tired(u) || !b.units.includes(u)) continue; const l = b.units.filter(t => (wall || !isB(t)) && inReach(b, u, t)).sort((p, q) => isB(p) - isB(q) || p.hp - q.hp); if (l.length) { if (!wall) tire(u); fire(b, u, l); }
@@ -335,7 +335,7 @@
     b.units.forEach(u => { if (u.o === o) { delete u.glue; if (u.stun > 1) u.stun = 1; else { delete u.stun; delete u.shock; } } }); if (b.winner != null) return;
     let next = false; { const i = b.order.indexOf(o), n = b.order.length; let k = 1; while (k < n && b.players[b.order[(i + k) % n]].out) k++; if (i + k >= n) { b.round++; next = true; } b.turn = b.order[(i + k) % n]; } b.acts = 0; b.moved = {}; b.struck = {}; b.last = null; const s = b.turn;
     if (b.round > RULES.rounds && !b.clocked) { const H = {}; b.units.forEach(u => { if (u.k === 'bell') H[side(b, u.o)] = (H[side(b, u.o)] || 0) + u.hp; }); const l = Object.entries(H).sort((p, q) => q[1] - p[1]); b.winner = l.length > 1 && l[0][1] === l[1][1] ? -1 : +l[0][0]; ev(b, 'win', { o: b.winner }); return; }
-    if (next && (b.round - 1) % RULES.every === 0) { b.units.forEach(u => { if (u.k === 'egg' && u.age < 7) { const d = brood(u.age + 1)[0] - brood(u.age)[0]; u.age++; u.hp += d; u.max += d; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l }); }
+    if (next && (b.round - 1) % RULES.every === 0) { b.units.forEach(u => { delete u.auto; if (u.k === 'egg' && u.age < 7) { const d = brood(u.age + 1)[0] - brood(u.age)[0]; u.age++; u.hp += d; u.max += d; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l }); }
     ev(b, 'turn', { o: s }); if (b.round === 1) return;
     for (const u of b.units.filter(u => u.o === s)) {
       if (u.k === 'waxhut') { const d = DIR.map(([a, c]) => [u.x + a, u.y + c]).filter(c => MAPS[b.map].has.has(c.join()) && !at(b, c[0], c[1])).sort((p, q) => p[0] - q[0])[0]; if (d) spawn(b, s, 'waxsoldier', d[0], d[1]); }
