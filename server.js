@@ -41,7 +41,7 @@ http.createServer((q, a) => {
   }
   const f = u.pathname === '/' ? '/index.html' : u.pathname, x = FILES.get(f);
   if (!x) { a.writeHead(404); return a.end('Not found'); }
-  const h = { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': f.endsWith('.webp') ? 'public, max-age=86400' : 'no-cache', 'X-Content-Type-Options': 'nosniff', ETag: x.tag, Vary: 'Accept-Encoding' };
+  const h = { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ETag: x.tag, Vary: 'Accept-Encoding' };
   if (q.headers['if-none-match'] === x.tag) { a.writeHead(304, h); return a.end(); }
   const zip = x.z && /\bgzip\b/.test(q.headers['accept-encoding'] || ''); if (zip) h['Content-Encoding'] = 'gzip'; a.writeHead(200, h); a.end(zip ? x.z : x.b);
 }).listen(process.env.PORT || 3000, () => console.log('Magic and War on ' + (process.env.PORT || 3000)));
