@@ -87,12 +87,13 @@
       r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
     }
     clock(r) {
-      clearTimeout(r.tick); const b = r.war, now = Date.now(); if (!b) return;
+      clearTimeout(r.tick); const b = r.war, now = Date.now(), was = r.run; if (!b) return;
       if (r.clocks && r.run) { r.clocks[r.run.seat] = Math.max(0, r.clocks[r.run.seat] - Math.max(0, now - r.run.from)); r.run = null; }
       if (b.winner != null) return; const seat = b.turn, mark = b.round + ':' + b.turn, fresh = r.mark !== mark;
-      // nobody pays for watching: the clock waits until everything that happened has been seen
-      const ms = War.span(b, r.evN); r.evN = b.n; r.free = Math.min(now + 16000, Math.max(now, r.free || 0) + ms); if (!r.clocks) r.ends = fresh ? r.free + War.RULES.turn * 1000 : r.ends + ms; r.mark = mark;
-      if (r.clocks) { r.run = { seat, from: r.free }; r.ends = r.free + r.clocks[seat]; }
+      // r.free: when everything that happened so far has been seen. A player's clock starts once the turns of the others have been seen (at most 8 s) or with his first move, and then runs without a break,
+      // also during his own moves; before, every move added its own pause and the clock of a fast player hardly ever ran. Bots do not pay for the pauses they make for the others to watch
+      const ms = War.span(b, r.evN), bot = r.seats[seat].bot; r.evN = b.n; if (was && !r.seats[was.seat].bot) r.free = now; /* who plays has seen what came before */ r.free = Math.min(now + 16000, Math.max(now, r.free || 0) + ms); r.mark = mark; const start = bot ? r.free : Math.min(r.free, now + 8000);
+      if (r.clocks) { r.run = { seat, from: fresh || bot || !was ? start : now }; r.ends = r.run.from + r.clocks[seat]; } else r.ends = fresh ? start + War.RULES.turn * 1000 : bot ? r.ends + ms : r.ends;
       r.tick = setTimeout(() => { if (r.war !== b || b.winner != null || mark !== b.round + ':' + b.turn) return; War.act(b, seat, r.clocks ? { a: 'giveup', why: 'time' } : { a: 'end' }); this.clock(r); this.push(); }, Math.max(0, r.ends - now) + 60);
       if (fresh) { clearTimeout(r.botT); if (r.seats[seat].bot) this.brain(r, b, seat); }
     }
