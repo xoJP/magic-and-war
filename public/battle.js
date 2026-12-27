@@ -203,6 +203,8 @@
   const yard = (b, seat) => b.units.filter(u => u.o === seat && u.k === 'builder').flatMap(u => DIR8.map(([x, y]) => [u.x + x, u.y + y])).filter(c => MAPS[b.map].has.has(c.join()) && !at(b, c[0], c[1]));
   /* what a wall costs on this field: double where only a Master Builder can put it. Raising such a wall costs double too */
   const wallPrice = (b, seat, x, y, lv) => wallCost(0, lv) * (!b.units.some(u => u.k === 'builder' && u.o === seat) || placeable(b, seat, 'wall', true).some(c => c[0] === x && c[1] === y) ? 1 : 2), raise = (u, to) => wallCost(u.k === 'wall' ? u.tier : u.wall, to) * (u.dear ? 2 : 1);
+  /* where a troop is pushed when something is built on its essence field: the free field next to it that is nearest to its own bell */
+  const shove = (b, seat, x, y) => { const [X, Y] = MAPS[b.map].seats[seat].bell; return asides(b, x, y).sort((p, q) => !!wellAt(b, p[0], p[1]) - !!wellAt(b, q[0], q[1]) || Math.hypot(p[0] - X, p[1] - Y) - Math.hypot(q[0] - X, q[1] - Y))[0]; };
   function placeable(b, seat, k, plain) {
     const M = MAPS[b.map];
     if (k === 'wall') { // own wall zone, plus the 8 fields around every essence field one of your troops stands on
@@ -240,9 +242,9 @@
     if (m.a === 'card') {
       const slot = (m.i | 0) === 3, k = held(P, m.i | 0), c = CARDS[k]; if (!c) return 'No such card.'; if (P.essence < c.cost) return 'Not enough essence.';
       if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : k === 'egg' && nested(b, seat) ? 'You already have an egg or an Ancient Dragon on the map.' : c.out ? 'The egg only fits outside of the bases, and not on essence fields.' : c.well ? 'The Essence Factory only fits on an essence field outside of the bases, where one of your troops stands.' : 'That is outside your troop zone.';
-      const push = c.kind === 'building' && (v => v && !isB(v) && v)(at(b, x, y)); if (push && !asides(b, x, y).some(q => q[0] === m.px && q[1] === m.py)) return 'Choose where your troop steps aside to.';
+      const push = c.kind === 'building' && (v => v && !isB(v) && v)(at(b, x, y)); const to = push && (asides(b, x, y).find(q => q[0] === m.px && q[1] === m.py) || shove(b, seat, x, y));
       P.essence -= c.cost; if (slot) P.kept = null; else P.hand[m.i | 0] = P.queue.shift(); P.queue.push(k); ev(b, 'card', { o: seat, k });
-      if (c.kind === 'spell') cast(b, seat, k, x, y, !!m.rot); else if (c.rite) rise(b, seat, at(b, x, y)); else { if (push) { push.x = m.px; push.y = m.py; ev(b, 'move', { id: push.id, path: [[x, y], [push.x, push.y]] }); } const w = at(b, x, y); if (w) b.units.splice(b.units.indexOf(w), 1); const n = spawn(b, seat, k, x, y); if (w) { if (w.gate) n.gate = true; if (w.dear) n.dear = true; n.wall = w.tier; n.hp += under(w.hp); n.max += under(w.max); } } return null;
+      if (c.kind === 'spell') cast(b, seat, k, x, y, !!m.rot); else if (c.rite) rise(b, seat, at(b, x, y)); else { if (push) { push.x = to[0]; push.y = to[1]; ev(b, 'move', { id: push.id, path: [[x, y], [push.x, push.y]] }); } const w = at(b, x, y); if (w) b.units.splice(b.units.indexOf(w), 1); const n = spawn(b, seat, k, x, y); if (w) { if (w.gate) n.gate = true; if (w.dear) n.dear = true; n.wall = w.tier; n.hp += under(w.hp); n.max += under(w.max); } } return null;
     }
     if (!u || u.o !== seat) return 'Pick one of your own troops.';
     if (m.a === 'up') { // one level, or straight to level lv; a tower on a wall raises the wall below it
