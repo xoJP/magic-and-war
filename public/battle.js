@@ -94,9 +94,13 @@
     for (let y = 0; y < 17; y++) for (const [a, b] of spans[Math.min(y, 16 - y)]) cells.push(...row(y, a, b)); const ok = new Set(cells.map(c => c.join())), corner = (mx, my) => { const X = x => mx ? 16 - x : x, Y = y => my ? 16 - y : y, z = n => { const o = []; for (let x = 0; x < 6; x++) for (let y = 0; y < 6; y++) if (x + y <= n && ok.has(X(x) + ',' + Y(y))) o.push([X(x), Y(y)]); return o; }; return { bell: [X(1), Y(1)], walls: [], base: z(8), wall: z(7), shop: [X(5.4), Y(.5)] }; };
     MAPS.quad = { w: 17, h: 17, cells, seats: [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)], wells: [[1, 0], [0, 1], [15, 0], [16, 1], [0, 15], [1, 16], [16, 15], [15, 16], [8, 1], [8, 15], [1, 8], [15, 8], [5, 5], [11, 5], [5, 11], [11, 11]].map(c => [...c, 1]).concat([[8, 8, 2]]) };
   }
+  { // two against two (JP's sketch, 27.12.2026): 17 x 9, both partners share one base and one bell. Walls up to the red line, troops up to the yellow one
+    const M = {}, spans = [6, 5, 0, 0, 0, 0, 0, 5, 6], cells = spans.flatMap((a, y) => row(y, a, 16 - a)), zoneOf = (n, r) => [2, 3, 4, 5, 6].flatMap(y => row(y, 0, n)).map(([x, y]) => [r ? 16 - x : x, y]), seat = (r, sy) => ({ bell: [r ? 16 : 0, 4], walls: [], base: zoneOf(3, r), wall: zoneOf(2, r), shop: [r ? 14 : 2, sy] });
+    MAPS.team = { w: 17, h: 9, shared: true, cells, seats: [seat(0, .4), seat(0, 7.6), seat(1, 7.6), seat(1, .4)], wells: [[0, 3, 1], [0, 5, 1], [16, 3, 1], [16, 5, 1], [4, 4, 1], [12, 4, 1], [8, 0, 1], [8, 8, 1], [8, 4, 2]], rocks: [[5, 1], [6, 2], [6, 6], [5, 7], [3, 3], [4, 3], [3, 4], [3, 5], [4, 5]].flatMap(([x, y]) => [[x, y, 30], [16 - x, y, 30]]) };
+  }
   /* rocks block the way until somebody breaks them (JP's map, 26.12.2026): [x, y, life]. One corner is enough, the map is the same on all four sides */
   { const M = MAPS.quad, out = new Map(); for (const [x, y] of [[6, 3], [7, 4], [3, 6], [4, 7], [6, 7], [7, 6]]) for (const X of [x, 16 - x]) for (const Y of [y, 16 - y]) out.set(X + ',' + Y, [X, Y, 30]); M.rocks = [...out.values()]; }
-  for (const k in MAPS) { const m = MAPS[k]; m.has = new Set(m.cells.map(c => c.join())); m.seats.forEach(s => { s.has = new Set(s.base.map(c => c.join())); /* the three rearmost rows of a base, around the bell: enemy spells cannot reach them */ const [bx, by] = s.bell; s.safe = new Set(s.base.filter(([x, y]) => k === 'quad' ? (bx < 8 ? x < 3 : x > 13) && (by < 8 ? y < 3 : y > 13) : x > 6).map(c => c.join())); }); }
+  for (const k in MAPS) { const m = MAPS[k]; m.has = new Set(m.cells.map(c => c.join())); m.seats.forEach(s => { s.has = new Set(s.base.map(c => c.join())); /* the three rearmost rows of a base, around the bell: enemy spells cannot reach them */ const [bx, by] = s.bell; s.safe = new Set(s.base.filter(([x, y]) => k === 'quad' ? (bx < 8 ? x < 3 : x > 13) && (by < 8 ? y < 3 : y > 13) : k === 'team' ? (bx < 8 ? x < 3 : x > 13) : x > 6).map(c => c.join())); }); }
   const DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]], dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
   /* a long dragon fills several fields: x, y is its head, body the fields behind it */
   const cells = u => u.body ? [[u.x, u.y]].concat(u.body) : [[u.x, u.y]], on = (u, x, y) => u.x === x && u.y === y || !!u.body && u.body.some(c => c[0] === x && c[1] === y), spot = (f, t) => cells(t).sort((p, q) => Math.hypot(p[0] - f.x, p[1] - f.y) - Math.hypot(q[0] - f.x, q[1] - f.y))[0];
@@ -116,7 +120,7 @@
       if (!p) { b.players.push({ name: '', crest: 'eye', essence: 0, shop: false, hand: [], queue: [], out: true, empty: true }); return; }
       const d = (okDeck(p.deck) ? p.deck : STARTER).slice(); for (let j = d.length - 1; j > 1; j--) { const k = 1 + rnd() * j | 0;[d[j], d[k]] = [d[k], d[j]]; } // the first card of a deck is its start card: always in the first hand, the rest is shuffled
       b.players.push({ name: p.name, crest: p.crest, essence: RULES.start, shop: false, hand: d.slice(0, RULES.hand), queue: d.slice(RULES.hand) });
-      const s = M.seats[i]; b.units.push({ id: ++b.id, k: 'bell', o: i, x: s.bell[0], y: s.bell[1], hp: RULES.bell, max: RULES.bell, dmg: 0, range: 0 });
+      const s = M.seats[i]; if (!M.shared || !b.units.some(u => u.k === 'bell' && !foes(b, u.o, i))) b.units.push({ id: ++b.id, k: 'bell', o: i, x: s.bell[0], y: s.bell[1], hp: RULES.bell, max: RULES.bell, dmg: 0, range: 0 });
       s.walls.forEach(w => wall(b, i, w[0], w[1]));
     });
     for (const [x, y, hp] of M.rocks || []) b.units.push({ id: ++b.id, k: 'rock', o: -1, x, y, hp, max: hp, dmg: 0, range: 0 }); // rocks belong to nobody
@@ -158,13 +162,14 @@
     if (t.k === 'waxking') tune(b, t.o);
     if (!isB(t) && t.k !== 'skeleton' && !at(b, t.x, t.y)) { const n = b.units.filter(u => u.k === 'necro' && Math.max(Math.abs(u.x - t.x), Math.abs(u.y - t.y)) <= 4).sort((p, q) => dist(p, t) - dist(q, t))[0]; if (n && t.k !== 'colossus') spawn(b, n.o, 'skeleton', t.x, t.y); }
     if (t.k === 'colossus') spawn(b, t.o, 'waxsoldier', t.x, t.y);
-    if (t.k === 'bell') { const o = gun < 0 ? b.turn : gun; lose(b, t.o); if (b.prize && b.winner == null && foes(b, o, t.o) && !b.players[o].out) ev(b, 'prize', { o, s: b.prize }); } // breaking a bell gives thinking time
+    if (t.k === 'bell') { const o = gun < 0 ? b.turn : gun; if (MAPS[b.map].shared) mates(b, t.o).forEach(i => lose(b, i)); lose(b, t.o); if (b.prize && b.winner == null && foes(b, o, t.o) && !b.players[o].out) ev(b, 'prize', { o, s: b.prize }); } // breaking a bell gives thinking time
     if (by && by.k === 'black' && t.k !== 'rock') { const v = Math.min(Math.ceil(t.max / 2), THIRST - (by.drank || 0), by.max - by.hp); if (v > 0) { by.drank = (by.drank || 0) + v; mend(b, by, v); } }
     return true;
   }
+  const mates = (b, o) => b.players.map((_, i) => i).filter(i => i !== o && !b.players[i].out && !foes(b, i, o)); // the partners who are still in
   /* a player without a bell is out: everything they own disappears; the last side standing wins */
   function lose(b, o, why) {
-    if (b.players[o].out || b.winner != null) return; b.players[o].out = true; ev(b, 'out', { o, why });
+    if (b.players[o].out || b.winner != null) return; b.players[o].out = true; ev(b, 'out', { o, why }); { const h = MAPS[b.map].shared && b.units.find(u => u.k === 'bell' && u.o === o), m = mates(b, o)[0]; if (h && m != null) h.o = m; } // the partner keeps the bell they share
     for (const u of b.units.filter(u => u.o === o)) { b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); }
     const left = new Set(b.players.map((p, i) => p.out ? -1 : side(b, i)).filter(v => v >= 0)); if (left.size < 2) { b.winner = left.size ? [...left][0] : -1; ev(b, 'win', { o: b.winner }); }
   }
@@ -239,7 +244,8 @@
   /* essence fields inside a base belong to that player for good: they always give, and nobody can dig there */
   const homeOf = (b, w) => MAPS[b.map].seats.findIndex(z => z.has.has(w[0] + ',' + w[1])), fieldAt = (b, x, y) => { const w = wellAt(b, x, y); return w && homeOf(b, w) < 0 ? w : null; };
   /* where a player's essence comes from in an essence round: [x, y, amount] */
-  const sources = (b, o) => b.players[o].out ? [] : MAPS[b.map].wells.filter(w => homeOf(b, w) === o).map(w => [w[0], w[1], w[2]]).concat(b.units.filter(u => u.o === o && u.k !== 'wall' && u.k !== 'bell').flatMap(u => cells(u).map((c, i) => [u, c, i])).map(([u, c, i]) => { const w = fieldAt(b, c[0], c[1]); return [c[0], c[1], (w ? w[2] + (u.k === 'digger' ? 1 : 0) : 0) + (i ? 0 : card(u).gain || 0)]; }).filter(q => q[2]));
+  /* with a shared base both partners get everything the two of them hold together */
+  const crew = (b, o) => MAPS[b.map].shared ? [o].concat(mates(b, o)) : [o], sources = (b, o) => b.players[o].out ? [] : MAPS[b.map].wells.filter(w => (h => h >= 0 && (h === o || MAPS[b.map].shared && !foes(b, h, o)))(homeOf(b, w))).map(w => [w[0], w[1], w[2]]).concat(b.units.filter(u => crew(b, o).includes(u.o) && u.k !== 'wall' && u.k !== 'bell').flatMap(u => cells(u).map((c, i) => [u, c, i])).map(([u, c, i]) => { const w = fieldAt(b, c[0], c[1]); return [c[0], c[1], (w ? w[2] + (u.k === 'digger' ? 1 : 0) : 0) + (i ? 0 : card(u).gain || 0)]; }).filter(q => q[2]));
   const income = (b, o) => sources(b, o).reduce((s, q) => s + q[2], 0), untilEssence = b => RULES.every - (b.round - 1) % RULES.every;
 
   /* one command from the player whose turn it is; returns an error text or null */
@@ -250,6 +256,7 @@
     if (b.winner != null) return 'The battle is over.'; if (m.a === 'giveup') { const mine = b.turn === seat; lose(b, seat, m.why === 'time' ? 'time' : 'quit'); if (mine && b.winner == null) endTurn(b); return null; }
     if (b.turn !== seat) return "It's not your turn."; const P = b.players[seat], x = m.x | 0, y = m.y | 0, here = l => l.some(c => c[0] === x && c[1] === y), u = get(b, m.id), t = get(b, m.to);
     if (m.a === 'end') { endTurn(b); return null; }
+    if (m.a === 'send') { const to = m.to | 0, n = m.n | 0; if (!mates(b, seat).includes(to)) return 'You can only send essence to your teammate.'; if (n < 1) return 'Choose how much to send.'; if (P.essence < n) return 'Not enough essence.'; P.essence -= n; b.players[to].essence += n; ev(b, 'send', { o: seat, to, d: n }); return null; }
     if (m.a === 'shop') { if (P.shop) return null; if (P.essence < RULES.shop) return 'Not enough essence.'; P.essence -= RULES.shop; P.shop = true; ev(b, 'shop', { o: seat }); return null; }
     if (m.a === 'wall') { const lv = Math.max(1, Math.min(4, m.lv | 0 || 1)), cost = wallPrice(b, seat, x, y, lv); if (!here(placeable(b, seat, 'wall'))) return 'Walls go in your wall zone, around an essence field you hold or next to your Master Builder.'; if (P.essence < cost) return cost > wallCost(0, lv) ? `Walls cost double here: ${cost} essence.` : 'Not enough essence.'; P.essence -= cost; const n = wall(b, seat, x, y), w = WALLS[lv]; if (cost > wallCost(0, lv)) n.dear = true; Object.assign(n, { tier: lv, hp: w.hp, max: w.hp, dmg: w.dmg, range: w.range }); ev(b, 'spawn', { id: n.id, x, y }); return null; }
     if (m.a === 'keep') { const i = m.i | 0; if (P.kept) return 'Your save slot is taken.'; if (!P.hand[i]) return 'No such card.'; if (P.essence < RULES.keep) return 'Not enough essence.'; P.essence -= RULES.keep; P.kept = P.hand[i]; P.hand[i] = P.queue.shift(); return null; }
@@ -332,9 +339,9 @@
   /* walking distance to a point, walls and troops count as extra steps */
   function field(b, goal, fly) { const D = new Map([[goal.join(), 0]]), q = [goal]; while (q.length) { q.sort((p, r) => D.get(p.join()) - D.get(r.join())); const [x, y] = q.shift(); for (const [dx, dy] of DIR8) { if (!fly && shut(b, x, y, dx, dy)) continue; const k = (x + dx) + ',' + (y + dy); if (!MAPS[b.map].has.has(k)) continue; const w = at(b, x + dx, y + dy), d = D.get(x + ',' + y) + 1 + (w && !fly ? w.k === 'wall' || w.k === 'rock' ? 3 : 1 : 0); if (!D.has(k) || d < D.get(k)) { D.set(k, d); q.push([x + dx, y + dy]); } } } return D; }
   /* how long the events after number n are seen, in ms of real time */
-  const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, prize: 1100, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
+  const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, prize: 1100, send: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
-  const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
+  const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : MAPS[b.map].shared && !foes(b, i, seat) ? { ...p, queue: p.queue.slice().sort() } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
+  const api = { mates, king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);

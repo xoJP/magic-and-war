@@ -60,7 +60,7 @@
   }
   /* everything about the situation that stays the same while small ideas are tried */
   function scene(b, seat) {
-    const own = b.units.find(u => u.k === 'bell' && u.o === seat), bells = b.units.filter(u => u.k === 'bell' && foes(b, u.o, seat)); if (!own || !bells.length) return null;
+    const own = b.units.find(u => u.k === 'bell' && !foes(b, u.o, seat) && (u.o === seat || MAPS[b.map].shared)), bells = b.units.filter(u => u.k === 'bell' && foes(b, u.o, seat)); if (!own || !bells.length) return null;
     const near = bells.slice().sort((p, q) => far(p, own) - far(q, own) || p.hp - q.hp), focus = near.sort((p, q) => far(p, own) * 6 + p.hp - far(q, own) * 6 - q.hp)[0].o, P = b.players[seat], all = P.hand.concat(P.queue, P.kept || []);
     const c = { own, focus, bells: bells.map(u => [u.x, u.y]), aim: bells.filter(u => u.o === focus).map(u => [u.x, u.y]), many: bells.length, wells: MAPS[b.map].wells.filter(w => B.homeOf(b, w) < 0), mid: MAPS[b.map].wells.find(w => w[2] === 2), rite: all.includes('anchoron') || b.units.some(u => u.k === 'x'), spells: all.filter(k => CARDS[k] && CARDS[k].kind === 'spell').length };
     paths(b, seat, c); return c;
@@ -75,13 +75,13 @@
     Q = c.q || BASE;
     if (b.winner != null) return b.winner === B.side(b, seat) ? 1e5 : -1e5; if (b.players[seat].out) return -1e5;
     const mine = [], bad = [], P = b.players[seat]; let v = 0, bellMe = null; const W = new Map();
-    for (const u of b.units) { if (u.o < 0) continue; const enemy = foes(b, u.o, seat), k = enemy ? u.o === c.focus ? 1 : .62 : u.o === seat ? 1 : .7; if (u.k === 'bell') { v += (enemy ? -k : k) * bell(u.hp); if (u.o === seat) bellMe = u; if (enemy) bad.push(u); continue; } const w = worth(b, u); W.set(u, w); v += (enemy ? -k : k) * w; if (enemy) bad.push(u); else if (u.o === seat) mine.push(u); if (u.glue && !u.stun) v += (enemy ? .13 : -.13) * w * (enemy ? k : 1); if (u.stun && !isB(u)) v += (enemy ? .3 : -.3) * w * (enemy ? k : 1); }
+    for (const u of b.units) { if (u.o < 0) continue; const enemy = foes(b, u.o, seat), k = enemy ? !foes(b, u.o, c.focus) ? 1 : .62 : u.o === seat ? 1 : .7; if (u.k === 'bell') { v += (enemy ? -k : k) * bell(u.hp); if (u.o === seat || !enemy && MAPS[b.map].shared) bellMe = u; if (enemy) bad.push(u); continue; } const w = worth(b, u); W.set(u, w); v += (enemy ? -k : k) * w; if (enemy) bad.push(u); else if (u.o === seat) mine.push(u); if (u.glue && !u.stun) v += (enemy ? .13 : -.13) * w * (enemy ? k : 1); if (u.stun && !isB(u)) v += (enemy ? .3 : -.3) * w * (enemy ? k : 1); }
     if (!bellMe) return -1e5;
     // who has the stronger army? The stronger one may take risks and break walls, the weaker one is careful
-    let army = 0, foe = 4; for (const [u, w] of W) if (u.k !== 'wall' && !(isB(u) && u.k !== 'golem') && u.k !== 'digger') { if (u.o === seat) army += w; else if (foes(b, u.o, seat)) foe += u.o === c.focus ? w : w * .5; }
-    const push = Math.max(0, Math.min(1, (army / foe - 1.2) / 1.6)); care *= 1 - .75 * push; c.push = push; if (push) for (const u of bad) if ((u.k === 'wall' || u.wall) && u.o === c.focus) v -= u.hp * .035 * push; for (let i = 0; i < b.players.length; i++) if (foes(b, i, seat) && b.players[i].out && !b.players[i].empty) v += 40;
+    let army = 0, foe = 4; for (const [u, w] of W) if (u.k !== 'wall' && !(isB(u) && u.k !== 'golem') && u.k !== 'digger') { if (u.o === seat) army += w; else if (foes(b, u.o, seat)) foe += !foes(b, u.o, c.focus) ? w : w * .5; }
+    const push = Math.max(0, Math.min(1, (army / foe - 1.2) / 1.6)); care *= 1 - .75 * push; c.push = push; if (push) for (const u of bad) if ((u.k === 'wall' || u.wall) && !foes(b, u.o, c.focus)) v -= u.hp * .035 * push; for (let i = 0; i < b.players.length; i++) if (foes(b, i, seat) && b.players[i].out && !b.players[i].empty) v += 40;
     // essence: what one has, and what will come
-    const later = Math.min(8, Math.max(0, (RULES.rounds - b.round) / RULES.every)); v += Math.min(P.essence, 14) * Q.ess + Math.max(0, P.essence - 14) * .4 + B.income(b, seat) * Q.inc * later + (P.shop ? Math.min(3, c.spells) * 2.3 : 0); for (let i = 0; i < b.players.length; i++) if (foes(b, i, seat)) v -= B.income(b, i) * Q.inc * later * Q.foeInc * (i === c.focus ? 1 : .5);
+    const later = Math.min(8, Math.max(0, (RULES.rounds - b.round) / RULES.every)); v += Math.min(P.essence, 14) * Q.ess + Math.max(0, P.essence - 14) * .4 + B.income(b, seat) * Q.inc * later + (P.shop ? Math.min(3, c.spells) * 2.3 : 0); for (let i = 0; i < b.players.length; i++) if (foes(b, i, seat)) v -= B.income(b, i) * Q.inc * later * Q.foeInc * (!foes(b, i, c.focus) ? 1 : .5);
     if (c.rite && b.turn === seat && [...P.hand, P.kept].includes('anchoron') && b.units.some(u => u.o === seat && u.book)) v += Math.min(15, P.essence) * .7;
     if (P.kept) v += CARDS[P.kept].cost > P.essence ? .5 + CARDS[P.kept].cost * .16 : .9;
     // who could hurt whom next turn
@@ -95,7 +95,7 @@
     }
     // the race: whose bell falls first
     const goer = (u, D, t) => { const q = card(u), d = B.power(b, u, t); return !d || u.k === 'wall' || q.boom ? 0 : isB(u) ? 0 : [Math.max(0, Math.ceil((D(u.x, u.y) - B.reach(b, u)) / Math.max(1, u.move || q.move || 1) - .05)) + (u.stun ? 1 : 0), d]; };
-    const aim = bad.find(u => u.k === 'bell' && u.o === c.focus); if (aim) v += Q.race / (.6 + clock(aim.hp, mine.map(u => goer(u, card(u).fly ? c.F : c.G, aim)).filter(Boolean)));
+    const aim = bad.find(u => u.k === 'bell' && !foes(b, u.o, c.focus)); if (aim) v += Q.race / (.6 + clock(aim.hp, mine.map(u => goer(u, card(u).fly ? c.F : c.G, aim)).filter(Boolean)));
     const T = clock(bellMe.hp, bad.filter(u => u.k !== 'bell').map(u => goer(u, card(u).fly ? (x, y) => far({ x, y }, bellMe) : c.H, bellMe)).filter(Boolean)); v -= Q.race * Q.risk / (.6 + T); const home2 = 1 + Q.alarm / (1 + T);
     // essence fields it holds: walls on the side the enemy comes from, and troops that stay near when somebody wants the field
     const held = [], raid = []; for (const w of c.wells) { const p = { x: w[0], y: w[1] }, h = mine.find(t => t.k !== 'wall' && B.on(t, w[0], w[1])); if (!h) continue; let e = null, m = 6; for (const q of hunters) if (!isB(q.u) && far(q.u, p) < m) { m = far(q.u, p); e = q; } if (!e) continue; held.push(w); if (m <= 4) raid.push(e.u);
@@ -119,7 +119,7 @@
     }
     return v;
   }
-  const gain = (b, t, d, W, c) => { if (t.k === 'rock') return .05; const k = t.o === c.focus ? 1 : .62; if (t.k === 'bell') return k * (d >= t.hp ? 200 : bell(t.hp) - bell(t.hp - d)); const w = W.get(t) || 0; return ((t.k === 'wall' || t.wall) && c.push ? Math.min(d, t.hp) * .035 * c.push : 0) + k * (d >= t.hp ? w + .3 : w * .5 * d / t.max); };
+  const gain = (b, t, d, W, c) => { if (t.k === 'rock') return .05; const k = !foes(b, t.o, c.focus) ? 1 : .62; if (t.k === 'bell') return k * (d >= t.hp ? 200 : bell(t.hp) - bell(t.hp - d)); const w = W.get(t) || 0; return ((t.k === 'wall' || t.wall) && c.push ? Math.min(d, t.hp) * .035 * c.push : 0) + k * (d >= t.hp ? w + .3 : w * .5 * d / t.max); };
 
   /* ---- ideas ---- everything it could do now; long lists are cut down to the fields that make sense */
   function ideas(b, seat, c, board) {
