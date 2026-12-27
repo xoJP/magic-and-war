@@ -18,7 +18,7 @@
     knight: T('Knight', 3, 30, 20),
     crossbow: T('Crossbowman', 3, 10, 20, { range: 2, air: true }),
     longbow: T('Longbowman', 3, 10, 10, { range: 3, air: true }),
-    powder: T('Powder Runner', 3, 10, 0, { move: 3, boom: 20, text: 'Blows up for 20 damage in a 3x3 area.' }),
+    powder: T('Powder Runner', 3, 10, 0, { move: 3, boom: 10, text: 'Blows up for 10 damage in a 3x3 area.' }),
     waxgiant: T('Wax Giant', 3, 50, 10, { wax: 1 }),
     icemage: T('Ice Mage', 3, 15, 10, { range: 2, air: true, stun: true, text: 'Freezes its target for one turn.' }),
     digger: T('Essence Digger', 3, 20, 5, { text: 'Digs 1 extra essence on an essence field.' }),
@@ -43,7 +43,7 @@
     ram: T('Battering Ram', 5, 50, 15, { move: 2, siege: true, ramp: [15, 30, 45, 60], text: 'Hits harder every time: 15, 30, 45, 60.' }),
     waxhut: B('Wax Hut', 5, 15, 0, { text: 'Makes a Wax Soldier every round.' }),
     inferno: Z('Inferno', 5, { w: 4, h: 2, text: '30 damage in a 2x4 area.' }),
-    factory: B('Essence Factory', 5, 30, 0, { gain: 2, text: 'Makes 2 essence every round.' }),
+    factory: B('Essence Factory', 5, 30, 0, { gain: 2, well: true, text: 'Gives 2 more essence in every essence round. Only stands on essence fields.' }),
     waxking: T('Wax King', 7, 20, 5, { wax: 1, text: 'All your wax troops on the map are stronger while he lives.' }),
     poacher: T('Poacher', 5, 10, 5, { range: 1, charges: 2, buffs: ['dmg5', 'hp10'], reach: 2, text: 'Trains 2 beasts, one boost each, and can ride one.' }),
     banner: T('Standard Bearer', 5, 10, 0, { charges: 3, buffs: ['dmg10', 'hp10', 'both5'], reach: 2, text: 'Has 3 different boosts for nearby troops and gives each of them once. No troop gets the same one twice.' }),
@@ -183,7 +183,7 @@
     } if (k === 'book') return b.units.filter(u => !foes(b, u.o, seat) && !isB(u) && !u.book && !safe(b, seat, u.x, u.y)).map(u => [u.x, u.y]);
     if (CARDS[k].rite) return b.units.filter(u => u.o === seat && !isB(u) && !card(u).rite && u.book && middle(b, u.x, u.y)).map(u => [u.x, u.y]);
     if (CARDS[k].kind === 'spell') return M.cells.filter(c => !safe(b, seat, c[0], c[1]));
-    const free = M.seats[seat].base.filter(([x, y]) => !at(b, x, y) && !(k === 'digger' && wellAt(b, x, y)) && !(CARDS[k].home && Math.max(Math.abs(x - M.seats[seat].bell[0]), Math.abs(y - M.seats[seat].bell[1])) > 1));
+    const free = M.seats[seat].base.filter(([x, y]) => !at(b, x, y) && !(k === 'digger' && wellAt(b, x, y)) && !(CARDS[k].well && !wellAt(b, x, y)) && !(CARDS[k].home && Math.max(Math.abs(x - M.seats[seat].bell[0]), Math.abs(y - M.seats[seat].bell[1])) > 1));
     if (CARDS[k].kind === 'building') for (const u of b.units) if (u.o === seat && !isB(u) && !u.body && wellAt(b, u.x, u.y) && asides(b, u.x, u.y).length) free.push([u.x, u.y]); // on an essence field that one of your troops holds; the troop steps aside
     return DEFENCE.has(k) ? free.concat(b.units.filter(u => u.k === 'wall' && u.o === seat && !u.gate).map(u => [u.x, u.y])) : free; // defence towers may also stand on a wall
   }
@@ -207,7 +207,7 @@
     if (m.a === 'keep') { const i = m.i | 0; if (P.kept) return 'Your save slot is taken.'; if (!P.hand[i]) return 'No such card.'; if (P.essence < RULES.keep) return 'Not enough essence.'; P.essence -= RULES.keep; P.kept = P.hand[i]; P.hand[i] = P.queue.shift(); return null; }
     if (m.a === 'card') {
       const slot = (m.i | 0) === 3, k = held(P, m.i | 0), c = CARDS[k]; if (!c) return 'No such card.'; if (P.essence < c.cost) return 'Not enough essence.';
-      if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : 'That is outside your troop zone.';
+      if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : c.well ? 'The Essence Factory only fits on an essence field.' : 'That is outside your troop zone.';
       const push = c.kind === 'building' && (v => v && !isB(v) && v)(at(b, x, y)); if (push && !asides(b, x, y).some(q => q[0] === m.px && q[1] === m.py)) return 'Choose where your troop steps aside to.';
       P.essence -= c.cost; if (slot) P.kept = null; else P.hand[m.i | 0] = P.queue.shift(); P.queue.push(k); ev(b, 'card', { o: seat, k });
       if (c.kind === 'spell') cast(b, seat, k, x, y, !!m.rot); else if (c.rite) rise(b, seat, at(b, x, y)); else { if (push) { push.x = m.px; push.y = m.py; ev(b, 'move', { id: push.id, path: [[x, y], [push.x, push.y]] }); } const w = at(b, x, y); if (w) b.units.splice(b.units.indexOf(w), 1); const n = spawn(b, seat, k, x, y); if (w) { n.wall = w.tier; n.hp += w.hp; n.max += w.max; } } return null;
@@ -296,7 +296,8 @@
     }
     { const o = opts.find(o => o.c.rite), c = o && placeable(b, seat, o.k)[0]; if (c) return { a: 'card', i: o.i, x: c[0], y: c[1] }; }
     { const o = opts.find(o => o.c.home), c = o && placeable(b, seat, o.k)[0]; if (c) return { a: 'card', i: o.i, x: c[0], y: c[1] }; }
-    const bodies = opts.filter(o => o.c.kind !== 'spell' && !o.c.rite && !o.c.home).sort((p, q) => q.c.cost - p.c.cost);
+    { const o = !danger.length && mine.filter(u => u.k === 'factory').length < 2 && opts.find(o => o.c.well), l = o ? placeable(b, seat, o.k) : [], c = l.find(c => !at(b, c[0], c[1])) || l[0]; if (c) { const a = at(b, c[0], c[1]) && asides(b, c[0], c[1])[0]; return { a: 'card', i: o.i, x: c[0], y: c[1], ...(a ? { px: a[0], py: a[1] } : {}) }; } }
+    const bodies = opts.filter(o => o.c.kind !== 'spell' && !o.c.rite && !o.c.home && !o.c.well).sort((p, q) => q.c.cost - p.c.cost);
     if (bodies.length && free.length) {
       const put = (o, c) => ({ a: 'card', i: o.i, x: c[0], y: c[1] });
       const tow = bodies.find(o => DEFENCE.has(o.k)), wl = tow && mine.filter(u => u.k === 'wall' && !u.gate).sort((p, q) => q.tier - p.tier)[0]; if (wl) return put(tow, [wl.x, wl.y]);
@@ -314,7 +315,7 @@
         if (b.active && b.active !== u.id) continue; const c = card(u), D = c.fly ? DF.f : DF.g, home = fieldAt(b, u.x, u.y), spots = [[u.x, u.y]].concat([...moves(b, u).values()].map(p => p[p.length - 1]));
         for (const [x, y] of spots) {
           const go = x !== u.x || y !== u.y, w = fieldAt(b, x, y); let v = (D.get(u.x + ',' + u.y) - D.get(x + ',' + y)) * (u.dmg || c.boom ? 1.6 + u.dmg / 40 : .4); if (home && go) v -= home[2] * 5 + (u.k === 'digger' ? 9 : 0); if (w && go) v += w[2] * 6 + (u.k === 'digger' ? 6 : 0); if (u.k === 'digger' && go && !w && !home) { const best = (X, Y) => Math.min(...M.wells.filter(q => homeOf(b, q) < 0 && !at(b, q[0], q[1])).map(q => Math.max(Math.abs(q[0] - X), Math.abs(q[1] - Y))), 99); v = (best(u.x, u.y) - best(x, y)) * 4; }
-          let tv = 0, to = null; if (c.boom) tv = targets(b, u, { x, y }).reduce((s, t) => t.k === 'rock' ? s : s + Math.min(20, t.hp) / 3 + (t.hp <= 20 ? worth(t) / 2 : 0), 0) - 8, to = tv > 0 ? 1 : null;
+          let tv = 0, to = null; if (c.boom) tv = targets(b, u, { x, y }).reduce((s, t) => t.k === 'rock' ? s : s + Math.min(c.boom, t.hp) / 3 + (t.hp <= c.boom ? worth(t) / 2 : 0), 0) - 5, to = tv > 0 ? 1 : null;
           else for (const t of targets(b, u, { x, y })) { const d = power(b, u), s = t.k === 'rock' ? D.get(t.x + ',' + t.y) < D.get(x + ',' + y) ? 1.2 : 0 : c.heal ? Math.min(c.heal, t.max - t.hp) / 3 : Math.min(d, t.hp) / (t.k === 'bell' ? 1.2 : 2.5) + (t.hp <= d ? worth(t) * .7 : 0) + (dist(t, own) <= 6 && !isB(t) ? 5 : 0); if (s > tv) { tv = s; to = t.id; } }
           if (to) v += tv; if (!to) { const near = foe.filter(t => t.dmg && canHit(b, t, u) && Math.abs(t.x - x) + Math.abs(t.y - y) <= t.range + (card(t).move || 0)).reduce((s, t) => s + t.dmg, 0); if (go && near >= u.hp) v -= Math.max(0, 2.6 - b.round / 8); }
           if (v > .3 && (!best || v > best.v)) best = { v, u, x, y, go, to };
