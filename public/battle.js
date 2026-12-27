@@ -50,7 +50,7 @@
     colossus: T('Wax Colossus', 6, 80, 15, { wax: 1, text: 'Leaves a Wax Soldier behind when it falls.' }),
     mountain: T('Mountain Giant', 6, 150, 30, { siege: true }),
     book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 30 life, 10 damage and 1 range. Works once per troop.' }),
-    egg: B('Ancient Egg', 6, 30, 0, { out: true, text: 'Grows every essence round, up to 7 fields. Hatch it when you want. Only stands outside of the bases, and you can only have one egg at a time.' }),
+    egg: B('Ancient Egg', 6, 30, 0, { out: true, text: 'Grows every essence round, up to 7 fields. Hatch it when you want. Only stands outside of the bases, and only while you have no other egg and no Ancient Dragon.' }),
     necro: T('Necromancer', 6, 20, 5, { range: 2, air: true, text: 'Every troop that falls within 3 fields of him, yours or theirs, rises as a Skeleton for you.' }),
     skeleton: T('Skeleton', 0, 10, 10, { token: true, text: 'Raised by a Necromancer. It does not rise twice.' }),
     builder: T('Master Builder', 5, 20, 5, { text: 'Builds anywhere: you can put walls and towers on the 8 fields around him, on the whole map. Walls cost double where you could not build them without him.' }),
@@ -102,6 +102,8 @@
   const wellAt = (b, x, y) => MAPS[b.map].wells.find(w => w[0] === x && w[1] === y);
   const side = (b, o) => b.teams ? b.teams[o] : o, foes = (b, a, o) => side(b, a) !== side(b, o), DEFENCE = new Set(['tesla', 'bowtower', 'firetower', 'sin']);
   const isB = u => u.k === 'wall' || u.k === 'bell' || u.k === 'rock' || CARDS[u.k].kind === 'building', card = u => CARDS[u.k] || {};
+  /* what an egg of n fields holds: [life, damage] */
+  const brood = n => [30 + 20 * (n - 1), 5 * Math.ceil(n / 2)], nested = (b, o) => b.units.some(u => u.o === o && (u.k === 'egg' || u.k === 'ancient'));
   const okDeck = d => Array.isArray(d) && d.length === RULES.deck && new Set(d).size === d.length && d.every(k => Object.hasOwn(CARDS, k) && !CARDS[k].token);
   const ev = (b, t, o) => { b.events.push({ n: ++b.n, t, ...o }); if (b.events.length > 60) b.events.shift(); };
 
@@ -210,7 +212,7 @@
     } if (k === 'book') return b.units.filter(u => !foes(b, u.o, seat) && !isB(u) && !u.book && !card(u).noBook && !safe(b, seat, u.x, u.y)).map(u => [u.x, u.y]);
     if (CARDS[k].rite) return b.units.filter(u => u.o === seat && !isB(u) && !card(u).rite && u.book && middle(b, u.x, u.y)).map(u => [u.x, u.y]);
     if (CARDS[k].kind === 'spell') return M.cells.filter(c => !safe(b, seat, c[0], c[1]));
-    if (k === 'egg' && b.units.some(u => u.k === 'egg' && u.o === seat)) return []; // one egg at a time
+    if (k === 'egg' && nested(b, seat)) return []; // one egg at a time, and none while its dragon lives
     if (CARDS[k].out) return M.cells.filter(([x, y]) => !M.seats.some(s => s.has.has(x + ',' + y)) && !wellAt(b, x, y) && !at(b, x, y)); // the egg lies unprotected outside
     const free = M.seats[seat].base.filter(([x, y]) => !at(b, x, y) && !(k === 'digger' && wellAt(b, x, y)) && !CARDS[k].well && !(CARDS[k].home && Math.max(Math.abs(x - M.seats[seat].bell[0]), Math.abs(y - M.seats[seat].bell[1])) > 1));
     if (CARDS[k].kind === 'building') for (const u of b.units) if (u.o === seat && !isB(u) && !u.body && (CARDS[k].well ? fieldAt : wellAt)(b, u.x, u.y) && asides(b, u.x, u.y).length) free.push([u.x, u.y]); // on an essence field that one of your troops holds; the troop steps aside
@@ -237,7 +239,7 @@
     if (m.a === 'keep') { const i = m.i | 0; if (P.kept) return 'Your save slot is taken.'; if (!P.hand[i]) return 'No such card.'; if (P.essence < RULES.keep) return 'Not enough essence.'; P.essence -= RULES.keep; P.kept = P.hand[i]; P.hand[i] = P.queue.shift(); return null; }
     if (m.a === 'card') {
       const slot = (m.i | 0) === 3, k = held(P, m.i | 0), c = CARDS[k]; if (!c) return 'No such card.'; if (P.essence < c.cost) return 'Not enough essence.';
-      if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : k === 'egg' && b.units.some(u => u.k === 'egg' && u.o === seat) ? 'You already have an egg on the map.' : c.out ? 'The egg only fits outside of the bases, and not on essence fields.' : c.well ? 'The Essence Factory only fits on an essence field outside of the bases, where one of your troops stands.' : 'That is outside your troop zone.';
+      if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : k === 'egg' && nested(b, seat) ? 'You already have an egg or an Ancient Dragon on the map.' : c.out ? 'The egg only fits outside of the bases, and not on essence fields.' : c.well ? 'The Essence Factory only fits on an essence field outside of the bases, where one of your troops stands.' : 'That is outside your troop zone.';
       const push = c.kind === 'building' && (v => v && !isB(v) && v)(at(b, x, y)); if (push && !asides(b, x, y).some(q => q[0] === m.px && q[1] === m.py)) return 'Choose where your troop steps aside to.';
       P.essence -= c.cost; if (slot) P.kept = null; else P.hand[m.i | 0] = P.queue.shift(); P.queue.push(k); ev(b, 'card', { o: seat, k });
       if (c.kind === 'spell') cast(b, seat, k, x, y, !!m.rot); else if (c.rite) rise(b, seat, at(b, x, y)); else { if (push) { push.x = m.px; push.y = m.py; ev(b, 'move', { id: push.id, path: [[x, y], [push.x, push.y]] }); } const w = at(b, x, y); if (w) b.units.splice(b.units.indexOf(w), 1); const n = spawn(b, seat, k, x, y); if (w) { if (w.gate) n.gate = true; if (w.dear) n.dear = true; n.wall = w.tier; n.hp += under(w.hp); n.max += under(w.max); } } return null;
@@ -249,7 +251,7 @@
       if (u.wall) { u.wall = to; u.hp += more; u.max += more; } else { u.tier = to; u.hp += WALLS[to].hp - u.max; u.max = WALLS[to].hp; u.dmg = WALLS[to].dmg; u.range = WALLS[to].range; } ev(b, 'up', { id: u.id, x: u.x, y: u.y }); return null;
     }
     if (m.a === 'gate') { if (u.k !== 'wall' && !u.wall) return 'Only a wall can become a gate.'; if (u.gate) return 'This is a gate already.'; if (P.essence < RULES.gate) return 'Not enough essence.'; P.essence -= RULES.gate; u.gate = true; ev(b, 'up', { id: u.id, x: u.x, y: u.y }); return null; }
-    if (m.a === 'hatch') { if (u.k !== 'egg') return 'Only an egg can hatch.'; if (u.stun) return u.shock ? 'It is shocked.' : 'It is frozen.'; const n = u.age - 1; u.k = 'ancient'; u.len = 1 + n; u.body = []; u.dmg = 5 + 5 * n; u.range = 2; delete u.age; ev(b, 'hatch', { id: u.id, x: u.x, y: u.y }); return null; }
+    if (m.a === 'hatch') { if (u.k !== 'egg') return 'Only an egg can hatch.'; if (u.stun) return u.shock ? 'It is shocked.' : 'It is frozen.'; const n = u.age - 1; u.k = 'ancient'; u.len = 1 + n; u.body = []; u.dmg = brood(n + 1)[1]; u.range = 2; delete u.age; ev(b, 'hatch', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'raze') { if (u.k !== 'wall') return 'Only walls can be torn down.'; b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'buff') { const f = Object.hasOwn(BUFFS, m.kind) && BUFFS[m.kind]; if (!f || !(coach(u).buffs || []).includes(m.kind) || !buffable(b, u, m.kind).includes(t)) return boosts(u).includes(m.kind) ? 'That troop is out of reach or has this boost already.' : 'This boost is already given.'; u.left--; u.gave = (u.gave || []).concat(m.kind); t.got = (t.got || []).concat(mark(u, m.kind)); t.up = (t.up || []).concat(m.kind); t.dmg += f.dmg; t.hp += f.hp; t.max += f.hp; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
     if (m.a === 'ride') { if (!(u.id in b.moved) && actsLeft(b) < 1) return 'Your 3 actions are used.'; if (!ridable(b, u).includes(t)) return 'No beast next to the Poacher.'; t.rider = true; t.left = u.left; if (u.gave) t.gave = u.gave.slice(); if (u.got) t.got = (t.got || []).concat(u.got); if (u.up) t.up = (t.up || []).concat(u.up); t.hp += u.hp; t.max += u.max; t.dmg += u.dmg; b.units.splice(b.units.indexOf(u), 1); spent(b, b.moved, u, 0); b.moved[t.id] = 99; b.last = t.id; ev(b, 'move', { id: u.id, path: [[u.x, u.y], [t.x, t.y]] }); ev(b, 'join', { id: u.id, to: t.id, x: t.x, y: t.y, d: u.hp, ride: true }); return null; }
@@ -303,7 +305,7 @@
     b.units.forEach(u => { if (u.o === o) { if (u.stun > 1) u.stun = 1; else { delete u.stun; delete u.shock; } } }); if (b.winner != null) return;
     let next = false; { const i = b.order.indexOf(o), n = b.order.length; let k = 1; while (k < n && b.players[b.order[(i + k) % n]].out) k++; if (i + k >= n) { b.round++; next = true; } b.turn = b.order[(i + k) % n]; } b.acts = 0; b.moved = {}; b.struck = {}; b.last = null; const s = b.turn;
     if (b.round > RULES.rounds && !b.clocked) { const H = {}; b.units.forEach(u => { if (u.k === 'bell') H[side(b, u.o)] = (H[side(b, u.o)] || 0) + u.hp; }); const l = Object.entries(H).sort((p, q) => q[1] - p[1]); b.winner = l.length > 1 && l[0][1] === l[1][1] ? -1 : +l[0][0]; ev(b, 'win', { o: b.winner }); return; }
-    if (next && (b.round - 1) % RULES.every === 0) { b.units.forEach(u => { delete u.auto; if (u.k === 'egg' && u.age < 7) { u.age++; u.hp += 30; u.max += 30; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l }); }
+    if (next && (b.round - 1) % RULES.every === 0) { b.units.forEach(u => { delete u.auto; if (u.k === 'egg' && u.age < 7) { const d = brood(u.age + 1)[0] - brood(u.age)[0]; u.age++; u.hp += d; u.max += d; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l }); }
     ev(b, 'turn', { o: s }); if (b.round === 1) return;
     for (const u of b.units.filter(u => u.o === s)) {
       if (u.k === 'waxhut') { const d = DIR.map(([a, c]) => [u.x + a, u.y + c]).filter(c => MAPS[b.map].has.has(c.join()) && !at(b, c[0], c[1])).sort((p, q) => p[0] - q[0])[0]; if (d) spawn(b, s, 'waxsoldier', d[0], d[1]); }
@@ -316,6 +318,6 @@
   const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
+  const api = { brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);

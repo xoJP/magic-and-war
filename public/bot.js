@@ -42,7 +42,7 @@
   function bare(b, u) {
     const c = card(u), body = .25 * Math.pow(Math.max(0, u.hp), .6), r = Math.max(0, u.hp / u.max);
     if (u.k === 'rock') return 0; if (u.k === 'wall') return body * Q.wall + u.dmg * .04;
-    if (u.k === 'egg') return .25 * Math.pow(30 * u.age, .6) * r + .72 * u.age * (.5 + .5 * r) + 1.5 + (u.age < 7 ? 1.1 : -1.4);
+    if (u.k === 'egg') return .25 * Math.pow(B.brood(u.age)[0], .6) * r + .13 * B.brood(u.age)[1] * (.5 + .5 * r) + 1.5 + (u.age < 7 ? 1.1 : -1.4);
     const pw = B.power(b, u), rng = B.reach(b, u), mv = u.move || c.move || 0; let a = .11 * pw * (1 + .22 * (rng - 1)) * (c.kind === 'building' ? .8 : 1 + .12 * (mv - 1)); if (c.siege) a *= .8;
     if (c.fly) a += .5; if (c.stun || c.all) a += 1; if (c.fire) a += .4; if (c.hook) a += .8; if (c.splash) a += .5; if (c.heal) a += c.fix ? .7 : 1.7; if (u.left) a += u.left * 1.05; if (c.boom) a += 1.5; if (c.slow) a -= .4; if (c.ramp) a += .8;
     if (u.k === 'digger') a += .7; if (u.k === 'waxhut') a += 3; if (u.k === 'factory') a += .8; if (u.k === 'waxking') a += .8; if (u.k === 'builder') a += 2.5; if (u.k === 'archmage') a += 2; if (u.k === 'necro') a += 2.2;
