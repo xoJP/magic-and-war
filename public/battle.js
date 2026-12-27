@@ -41,7 +41,7 @@
     bolt: Z('Lightning', 4, { w: 1, h: 1, text: '50 damage to one field.' }),
     waxdragon: T('Wax Dragon', 4, 15, 10, { fire: true, range: 2, fly: true, air: true, wax: 1 }),
     giant: T('Giant', 5, 80, 20, { range: 2, slow: true, text: 'Can only move every second round.' }),
-    healer: T('Healer', 5, 20, 0, { range: 3, heal: 30, text: 'Heals a troop by 30.' }),
+    healer: T('Healer', 5, 20, 0, { range: 3, heal: 10, text: 'Heals a troop by 10.' }),
     dragon: T('Dragon', 5, 30, 15, { fire: true, range: 2, fly: true, air: true }),
     ram: T('Battering Ram', 5, 50, 15, { move: 2, siege: true, ramp: [15, 30, 45, 60], text: 'Hits harder every time it hits the same building: 15, 30, 45, 60. On another building it starts again at 15.' }),
     waxhut: B('Wax Hut', 5, 15, 0, { text: 'Makes a Wax Soldier every round.' }),
