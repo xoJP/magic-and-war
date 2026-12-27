@@ -54,7 +54,7 @@
     necro: T('Necromancer', 6, 20, 5, { range: 2, air: true, text: 'Every troop that falls within 3 fields of him, yours or theirs, rises as a Skeleton for you.' }),
     skeleton: T('Skeleton', 0, 10, 10, { token: true, text: 'Raised by a Necromancer. It does not rise twice.' }),
     builder: T('Master Builder', 5, 20, 5, { text: 'Builds anywhere: you can put walls and towers on the 8 fields around him, on the whole map. Walls cost double where you could not build them without him.' }),
-    alpha: T('Pack Leader', 6, 35, 10, { move: 2, beast: 1, text: 'A beast. 5 more damage for every other beast you have on the map, up to 20 more.' }),
+    alpha: T('Pack Leader', 6, 35, 10, { move: 2, beast: 1, text: '5 more damage for every other beast you have on the map, up to 20 more.' }),
     archmage: T('Archmage', 8, 15, 10, { range: 2, air: true, text: 'Every spell you cast makes him stronger for good. The dearer the spell, the more he gets: from 5 life and 5 damage for a Tornado up to 25 life and 15 damage for the Book of Anchoron.' }),
     ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, low: true, noBook: true, text: 'Crawls like a snake and attacks only from its head.' }),
     sin: B('Tower of Sin', 7, 40, 15, { range: 2, splash: 5, text: '5 damage around its target. Range 4 on an essence field.' }),
@@ -62,6 +62,13 @@
     golem: T('Golem', 10, 400, 25, { siege: true, home: true, text: 'Can only be placed right next to your own bell.' }),
     anchoron: T('Anchoron', 15, 200, 30, { fire: true, move: 0, range: 0, air: true, rite: true, noBook: true, text: 'Rises from your troop with the Book of Anchoron on the middle essence field. Adds its life and damage, and takes its steps and range.' })
   };
+  /* who belongs to what, and who is safe from what (chosen by JP, 27.12.2026) */
+  const GROUPS = {
+    beast: 'bat wolf bear alpha dragon olddragon', wax: 'waxsoldier waxgiant waxarmy waxdragon waxking colossus', undead: 'skeleton necro', human: 'archer bandit shield repair miner knight crossbow longbow powder digger harpoon healer poacher banner builder black',
+    mage: 'icemage mage healer necro archmage', dragon: 'olddragon waxdragon dragon ancient', giant: 'giant waxgiant mountain colossus', machine: 'catapult ram', stone: 'minigolem golem',
+    noBook: 'ancient anchoron golem', noBanner: 'anchoron ancient', noHeal: 'anchoron ancient', noFreeze: 'anchoron', noPull: 'ancient golem mountain anchoron minigolem giant colossus'
+  };
+  for (const k in CARDS) { delete CARDS[k].beast; delete CARDS[k].noBook; } for (const g in GROUPS) for (const k of GROUPS[g].split(' ')) CARDS[k][g] = true;
   const WALLS = [null, { hp: 30, cost: 1, dmg: 0, range: 0 }, { hp: 60, cost: 1, dmg: 5, range: 1 }, { hp: 90, cost: 2, dmg: 10, range: 1 }, { hp: 120, cost: 3, dmg: 10, range: 2 }];
   const wallCost = (from, to) => { let c = 0; for (let i = from + 1; i <= to; i++) c += WALLS[i].cost; return c; };
   const BUFFS = { dmg5: { name: '+5 damage', dmg: 5, hp: 0 }, hp10: { name: '+10 life', dmg: 0, hp: 10 }, dmg10: { name: '+10 damage', dmg: 10, hp: 0 }, both5: { name: '+5 damage, +5 life', dmg: 5, hp: 5 } };
@@ -173,18 +180,18 @@
     const c = card(u); if (u.stun || hitsLeft(b, u) <= 0 || (isB(u) && !DEFENCE.has(u.k))) return [];
     if (c.boom) return b.units.filter(t => canHit(b, u, t) && cells(t).some(c => Math.max(Math.abs(c[0] - from.x), Math.abs(c[1] - from.y)) <= 1));
     const r = reach(b, u);
-    if (c.heal) return b.units.filter(t => t !== u && !foes(b, t.o, u.o) && t.hp < t.max && t.k !== 'bell' && isB(t) === !!c.fix && near(b, from, t, r, c.fly));
+    if (c.heal) return b.units.filter(t => t !== u && !foes(b, t.o, u.o) && t.hp < t.max && t.k !== 'bell' && !card(t).noHeal && isB(t) === !!c.fix && near(b, from, t, r, c.fly));
     return power(b, u) > 0 ? b.units.filter(t => canHit(b, u, t) && near(b, from, t, r, c.fly)) : [];
   }
   /* the harpooner's rope. pull: a troop of either side comes to him; jump: he goes to whatever he hit. Gives [target, field where the ride ends] */
   function hooks(b, u, way) {
     if (!card(u).hook || u.stun || hitsLeft(b, u) <= 0) return []; const far = (p, q) => Math.min(...cells(q).map(c => Math.max(Math.abs(p.x - c[0]), Math.abs(p.y - c[1]))));
-    return b.units.filter(t => t !== u && (way === 'jump' || !isB(t) && !t.body) && far(u, t) > 1 && near(b, u, t, reach(b, u))).map(t => { const e = spot(u, t), [stay, go] = way === 'pull' ? [u, t] : [{ x: e[0], y: e[1] }, u], c = DIR8.map(([x, y]) => ({ x: stay.x + x, y: stay.y + y })).filter(c => MAPS[b.map].has.has(c.x + ',' + c.y) && !at(b, c.x, c.y)).sort((p, q) => Math.hypot(p.x - go.x, p.y - go.y) - Math.hypot(q.x - go.x, q.y - go.y))[0]; return c && Math.hypot(c.x - go.x, c.y - go.y) > 0 ? [t, c] : null; }).filter(Boolean);
+    return b.units.filter(t => t !== u && (way === 'jump' || !isB(t) && !t.body && !card(t).noPull) && far(u, t) > 1 && near(b, u, t, reach(b, u))).map(t => { const e = spot(u, t), [stay, go] = way === 'pull' ? [u, t] : [{ x: e[0], y: e[1] }, u], c = DIR8.map(([x, y]) => ({ x: stay.x + x, y: stay.y + y })).filter(c => MAPS[b.map].has.has(c.x + ',' + c.y) && !at(b, c.x, c.y)).sort((p, q) => Math.hypot(p.x - go.x, p.y - go.y) - Math.hypot(q.x - go.x, q.y - go.y))[0]; return c && Math.hypot(c.x - go.x, c.y - go.y) > 0 ? [t, c] : null; }).filter(Boolean);
   }
   const middle = (b, x, y) => { const w = wellAt(b, x, y); return !!w && w[2] === 2; };
   /* every boost of a unit can be given once; a troop takes each boost of a Standard Bearer once in its life, a beast only one boost from Poachers */
   const boosts = u => (card(u).buffs || []).filter(k => !(u.gave || []).includes(k)), mark = (u, k) => u.k === 'poacher' ? 'poacher' : u.k + ':' + k;
-  const buffable = (b, u, kind) => (kind ? boosts(u).includes(kind) : boosts(u).length) ? b.units.filter(t => t !== u && (kind ? [kind] : boosts(u)).some(k => !(t.got || []).includes(mark(u, k))) && !foes(b, t.o, u.o) && !isB(t) && near(b, u, t, card(u).reach, true) && (u.k !== 'poacher' || card(t).beast)) : [];
+  const buffable = (b, u, kind) => (kind ? boosts(u).includes(kind) : boosts(u).length) ? b.units.filter(t => t !== u && (kind ? [kind] : boosts(u)).some(k => !(t.got || []).includes(mark(u, k))) && !foes(b, t.o, u.o) && !isB(t) && near(b, u, t, card(u).reach, true) && (u.k === 'poacher' ? card(t).beast : !card(t).noBanner)) : [];
   const ridable = (b, u) => u.k === 'poacher' ? b.units.filter(t => t.o === u.o && card(t).beast && !t.rider && near(b, u, t, 1)) : [];
   const safe = (b, seat, x, y) => MAPS[b.map].seats.some((s, o) => s.safe.has(x + ',' + y) && foes(b, o, seat) && !b.players[o].out);
   const asides = (b, x, y) => DIR8.map(([X, Y]) => [x + X, y + Y]).filter(c => MAPS[b.map].has.has(c.join()) && !at(b, c[0], c[1]));
@@ -255,7 +262,7 @@
       if (isB(u)) { fire(b, u, [t].concat(c.all ? l.filter(v => v !== t && v.k !== 'rock') : [])); return null; }
       if (c.fire) { const F = line(b, u, t), e = F[F.length - 1][1], d = power(b, u); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, d, u, z)); return null; }
       const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1], heal: !!c.heal }); if (c.heal) { mend(b, t, c.heal); return null; }
-      const d = power(b, u); if (u.k === 'ram') u.hits++; if (!hurt(b, t, d, u, z) && c.stun && !isB(t)) { t.stun = true; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
+      const d = power(b, u); if (u.k === 'ram') u.hits++; if (!hurt(b, t, d, u, z) && c.stun && !isB(t) && !card(t).noFreeze) { t.stun = true; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
     }
     return 'Unknown move.';
   }
@@ -269,15 +276,15 @@
     for (const u of b.units) if (u.k === 'archmage' && u.o === seat) { const [h, d] = lore(CARDS[k].cost); u.hp += h; u.max += h; u.dmg += d; ev(b, 'buff', { id: u.id, x: u.x, y: u.y }); }
     const l = b.units.filter(hit);
     if (k === 'bolt') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 50)); if (k === 'inferno') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 30));
-    if (k === 'quake') l.filter(u => foes(b, u.o, seat) && isB(u)).forEach(u => hurt(b, u, 20)); if (k === 'heal') l.filter(u => !foes(b, u.o, seat) && !isB(u)).forEach(u => mend(b, u, 20));
+    if (k === 'quake') l.filter(u => foes(b, u.o, seat) && isB(u)).forEach(u => hurt(b, u, 20)); if (k === 'heal') l.filter(u => !foes(b, u.o, seat) && !isB(u) && !card(u).noHeal).forEach(u => mend(b, u, 20));
     if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += 30; u.max += 30; u.dmg += 10; u.range++; ev(b, 'buff', { id: u.id, x, y }); }
-    if (k === 'tornado') { const c = { x, y }; b.units.filter(u => foes(b, u.o, seat) && !isB(u) && !u.body && !safe(b, seat, u.x, u.y) && Math.max(Math.abs(u.x - x), Math.abs(u.y - y)) <= 2).sort((p, q) => dist(p, c) - dist(q, c)).forEach(u => { const s = area(b, k, x, y).filter(([X, Y]) => !at(b, X, Y)).map(([X, Y]) => ({ x: X, y: Y })).sort((p, q) => dist(p, c) - dist(q, c))[0]; if (s && dist(s, c) < dist(u, c)) { const f = [u.x, u.y]; u.x = s.x; u.y = s.y; ev(b, 'move', { id: u.id, path: [f, [s.x, s.y]] }); } }); }
+    if (k === 'tornado') { const c = { x, y }; b.units.filter(u => foes(b, u.o, seat) && !isB(u) && !u.body && !card(u).noPull && !safe(b, seat, u.x, u.y) && Math.max(Math.abs(u.x - x), Math.abs(u.y - y)) <= 2).sort((p, q) => dist(p, c) - dist(q, c)).forEach(u => { const s = area(b, k, x, y).filter(([X, Y]) => !at(b, X, Y)).map(([X, Y]) => ({ x: X, y: Y })).sort((p, q) => dist(p, c) - dist(q, c))[0]; if (s && dist(s, c) < dist(u, c)) { const f = [u.x, u.y]; u.x = s.x; u.y = s.y; ev(b, 'move', { id: u.id, path: [f, [s.x, s.y]] }); } }); }
   }
   /* guarded walls shoot by themselves the moment an enemy troop comes into their range or fights there, once per round, or at the end of their owner's turn.
      Towers do that only once between two essence rounds; every other shot is an attack their owner makes instead of moving a troop */
   const inReach = (b, w, t) => t.k !== 'rock' && canHit(b, w, t) && near(b, w, t, reach(b, w)), tired = w => w.k === 'wall' ? w.shot : w.auto, tire = w => { if (w.k === 'wall') w.shot = true; else w.auto = true; };
   function fire(b, w, l) {
-    const c = card(w); if (c.fire) { const F = line(b, w, l[0]), e = F[F.length - 1][1]; ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, power(b, w), null, z)); return; } let froze = !c.all; for (const t of c.all ? l : [l[0]]) { if (!b.units.includes(t)) continue; const z = spot(w, t); ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: z[0], ty: z[1] }); const by = c.splash ? b.units.filter(v => v !== t && v.k !== 'rock' && foes(b, v.o, w.o) && cells(v).some(q => Math.max(Math.abs(q[0] - z[0]), Math.abs(q[1] - z[1])) <= 1)) : []; const dead = hurt(b, t, power(b, w), null, z); if (!dead && !froze && !isB(t)) { froze = true; t.stun = b.turn === t.o ? 2 : 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } by.forEach(v => b.units.includes(v) && hurt(b, v, c.splash, null)); }
+    const c = card(w); if (c.fire) { const F = line(b, w, l[0]), e = F[F.length - 1][1]; ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, power(b, w), null, z)); return; } let froze = !c.all; for (const t of c.all ? l : [l[0]]) { if (!b.units.includes(t)) continue; const z = spot(w, t); ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: z[0], ty: z[1] }); const by = c.splash ? b.units.filter(v => v !== t && v.k !== 'rock' && foes(b, v.o, w.o) && cells(v).some(q => Math.max(Math.abs(q[0] - z[0]), Math.abs(q[1] - z[1])) <= 1)) : []; const dead = hurt(b, t, power(b, w), null, z); if (!dead && !froze && !isB(t) && !card(t).noFreeze) { froze = true; t.stun = b.turn === t.o ? 2 : 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } by.forEach(v => b.units.includes(v) && hurt(b, v, c.splash, null)); }
   }
   /* fire does not stop at the first one: every enemy on the straight line through the target burns too, as far as the fire reaches */
   const line = (b, u, t) => { const z = spot(u, cells(t).length > 1 ? { x: t.x, y: t.y, body: null, ...(q => q.length ? { x: q[0][0], y: q[0][1], body: q.slice(1) } : {})(cells(t).filter(c => near(b, u, { x: c[0], y: c[1] }, reach(b, u), card(u).fly))) } : t), L = Math.hypot(z[0] - u.x, z[1] - u.y) || 1, X = (z[0] - u.x) / L, Y = (z[1] - u.y) / L, dep = c => (c[0] - u.x) * X + (c[1] - u.y) * Y, on = v => cells(v).filter(c => dep(c) > .3 && Math.abs((c[0] - u.x) * Y - (c[1] - u.y) * X) < .4 && near(b, u, { x: c[0], y: c[1] }, reach(b, u), card(u).fly)).sort((p, q) => dep(p) - dep(q))[0]; return [[t, z]].concat(b.units.filter(v => v !== t && v.k !== 'rock' && canHit(b, u, v)).map(v => [v, on(v)]).filter(p => p[1])).sort((p, q) => dep(p[1]) - dep(q[1])); };
@@ -307,6 +314,6 @@
   const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
+  const api = { GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);
