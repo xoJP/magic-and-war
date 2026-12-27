@@ -152,7 +152,7 @@ const MWWar = (() => {
     G.pic = key; G.z0 = (Q || D) && s < 36 && !W.gm ? Math.min(3, 46 / s) : 1; const o = keep; keep = null;
     if (o && o.tall === tall && o.M === M && cam.tz > 1.05) { cam.tx = ox + (cam.tx - o.ox) / o.s * s; cam.ty = oy + (cam.ty - o.oy) / o.s * s; } else { cam.tz = G.z0; [cam.tx, cam.ty] = G.z0 > 1 ? home(at) : [G.cx, G.cy]; } clamp(G); cam.x = cam.tx; cam.y = cam.ty; cam.z = cam.tz; $('wmsg').style.cssText = `left:${G.cx}px;top:${G.cy}px`; return G;
   }
-  const home = at => { if (W.map === 'tri') return at(...[[3, 3], [13, 3], [8, 13]][W.seat]); if (team()) return at(W.seat < 2 ? 3 : 13, 4); const [x, y] = MAPS.quad.seats[W.seat].bell; return at(x < 8 ? 3.4 : 12.6, y < 8 ? 3 : 13); };
+  const home = at => { if (W.map === 'tri') return at(...[[3, 3], [15, 3], [9, 14]][W.seat]); if (team()) return at(W.seat < 2 ? 3 : 13, 4); const [x, y] = MAPS.quad.seats[W.seat].bell; return at(x < 8 ? 3.4 : 12.6, y < 8 ? 3 : 13); };
   const zMax = G => Math.max(2.8, 120 / G.s);
   function clamp(G = geo) { cam.tz = Math.max(1, Math.min(zMax(G), cam.tz)); if (cam.tz < 1.04) { cam.tz = 1; cam.tx = G.cx; cam.ty = G.cy; return; } const hw = G.fw / 2 / cam.tz, hh = G.fh / 2 / cam.tz, m = G.s * 1.6, lim = (v, a, b, half, mid) => b - a <= half * 2 ? mid : Math.max(a + half, Math.min(b - half, v)); cam.tx = lim(cam.tx, G.ox - m, G.ox + G.gw * G.s + m * 1.4, hw, G.cx); cam.ty = lim(cam.ty, G.oy - m, G.oy + G.gh * G.s + m, hh, G.cy); }
   const toMap = (px, py) => [(px - geo.cx) / cam.z + cam.x, (py - geo.cy) / cam.z + cam.y];
