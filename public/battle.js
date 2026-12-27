@@ -58,7 +58,7 @@
     archmage: T('Archmage', 8, 15, 10, { range: 2, air: true, text: 'Every spell you cast makes him stronger for good. The dearer the spell, the more he gets: from 5 life for a Tornado up to 15 life and 5 damage for the Book of Anchoron.' }),
     ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, low: true, noBook: true, text: 'Crawls like a snake and attacks only from its head.' }),
     sin: B('Tower of Sin', 7, 40, 15, { range: 2, splash: 5, text: '5 damage around its target. Range 4 on an essence field.' }),
-    black: T('Black Knight', 7, 45, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim.' }),
+    black: T('Black Knight', 7, 45, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim, up to 50 life in total.' }),
     golem: T('Golem', 10, 400, 25, { siege: true, home: true, text: 'Can only be placed right next to your own bell.' }),
     anchoron: T('Anchoron', 15, 200, 30, { fire: true, move: 0, range: 0, air: true, rite: true, noBook: true, text: 'Rises from your troop with the Book of Anchoron on the middle essence field. Adds its life and damage, and takes its steps and range.' })
   };
@@ -138,6 +138,7 @@
   const reach = (b, u) => u.k === 'sin' && wellAt(b, u.x, u.y) ? u.range + 2 : u.range;
   const speed = (b, u) => { const c = card(u); return (c.slow || u.slow) && u.rest === b.round ? 0 : u.move || c.move || 0; };
 
+  const THIRST = 50; // so much life can a Black Knight win back in all
   function hurt(b, t, d, by, c) {
     t.hp -= d; ev(b, 'hit', { id: t.id, d, x: c ? c[0] : t.x, y: c ? c[1] : t.y });
     if (t.hp > 0) return false;
@@ -146,7 +147,7 @@
     if (!isB(t) && t.k !== 'skeleton' && !at(b, t.x, t.y)) { const n = b.units.filter(u => u.k === 'necro' && Math.max(Math.abs(u.x - t.x), Math.abs(u.y - t.y)) <= 3).sort((p, q) => dist(p, t) - dist(q, t))[0]; if (n && t.k !== 'colossus') spawn(b, n.o, 'skeleton', t.x, t.y); }
     if (t.k === 'colossus') spawn(b, t.o, 'waxsoldier', t.x, t.y);
     if (t.k === 'bell') lose(b, t.o);
-    if (by && by.k === 'black' && t.k !== 'rock') mend(b, by, Math.ceil(t.max / 2));
+    if (by && by.k === 'black' && t.k !== 'rock') { const v = Math.min(Math.ceil(t.max / 2), THIRST - (by.drank || 0), by.max - by.hp); if (v > 0) { by.drank = (by.drank || 0) + v; mend(b, by, v); } }
     return true;
   }
   /* a player without a bell is out: everything they own disappears; the last side standing wins */
@@ -320,6 +321,6 @@
   const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
+  const api = { THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);
