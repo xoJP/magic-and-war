@@ -6,7 +6,7 @@
   const seen = {}, put = (id, h) => { if (seen[id] !== h) { seen[id] = h; $(id).innerHTML = h; return true; } return false; };
   const show = (id, on) => { $(id).hidden = !on; };
   let S = null, me = { name: mem.get('name') || '', crest: CRESTS.includes(mem.get('crest')) ? mem.get('crest') : CRESTS[Math.random() * 6 | 0] };
-  me.deck = (() => { try { const d = JSON.parse(mem.get('deck')); return MWB.okDeck(d) ? d : MWB.DECK.slice(); } catch (e) { return MWB.DECK.slice(); } })(); let draft = me.deck.slice();
+  me.deck = (() => { try { const d = JSON.parse(mem.get('deck')); /* a card that left the game makes room for another one, the rest of the deck stays */ if (Array.isArray(d)) d.forEach((k, i) => { if (!Object.hasOwn(MWB.CARDS, k)) d[i] = ['tesla', 'bowtower', 'archer', 'knight', 'miner', 'shield', 'wolf', 'bandit', 'mage'].find(z => !d.includes(z)); }); return MWB.okDeck(d) ? d : MWB.DECK.slice(); } catch (e) { return MWB.DECK.slice(); } })(); let draft = me.deck.slice();
   /* a deck under construction is kept too, with its empty places */
   const unfinished = () => { try { const d = JSON.parse(mem.get('draft')), l = d.filter(Boolean); return d.length === 8 && l.length < 8 && new Set(l).size === l.length && l.every(k => Object.hasOwn(MWB.CARDS, k) && !MWB.CARDS[k].token) ? d : null; } catch (e) { return null; } };
   const tabGet = () => { try { return sessionStorage.mwOpen; } catch (e) { return null; } }, tabSet = v => { try { sessionStorage.mwOpen = v; } catch (e) { } };

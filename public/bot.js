@@ -10,14 +10,14 @@
   const IDEAS = {
     wax: { core: ['digger', 'waxking', 'waxarmy', 'waxsoldier'], more: ['waxhut', 'waxdragon', 'colossus', 'waxgiant', 'waxarcher', 'waxarcher', 'waxmage', 'candlemaker', 'miner'] },
     beasts: { core: ['digger', 'poacher', 'bear', 'wolf'], more: ['banner', 'bat', 'dragon', 'archer', 'crossbow', 'ram', 'bandit', 'black', 'miner'] },
-    fortress: { core: ['digger', 'bowtower', 'catapult', 'crossbow'], more: ['tesla', 'firetower', 'sin', 'repair', 'factory', 'bandit', 'mountain', 'minigolem', 'golem', 'shield', 'archer', 'giant', 'miner'] },
+    fortress: { core: ['digger', 'bowtower', 'catapult', 'crossbow'], more: ['tesla', 'firetower', 'repair', 'factory', 'bandit', 'mountain', 'minigolem', 'golem', 'shield', 'archer', 'giant', 'miner'] },
     ritual: { core: ['digger', 'book', 'anchoron', 'knight'], more: ['bandit', 'waxarmy', 'crossbow', 'archer', 'shield', 'wolf', 'miner', 'waxgiant'] },
     nest: { core: ['digger', 'egg', 'shield', 'archer'], more: ['bear', 'harpoon', 'icemage', 'knight', 'crossbow', 'healer', 'miner', 'catapult', 'olddragon'] },
     siege: { core: ['digger', 'ram', 'catapult', 'knight'], more: ['minigolem', 'mountain', 'miner', 'banner', 'archer', 'crossbow', 'healer', 'golem', 'quake', 'repair'] },
     sky: { core: ['digger', 'dragon', 'waxdragon', 'bat'], more: ['mage', 'banner', 'crossbow', 'miner', 'shield', 'bandit', 'ram', 'black'] },
     wizards: { core: ['digger', 'mage', 'icemage', 'inferno', 'bolt'], more: ['shield', 'olddragon', 'factory', 'miner', 'knight', 'heal', 'tornado', 'giant'] },
     graves: { core: ['digger', 'necro', 'waxsoldier', 'bandit'], more: ['bat', 'wolf', 'archer', 'waxgiant', 'shield', 'knight', 'crossbow', 'miner', 'mage', 'powder', 'waxarmy'] },
-    towers: { core: ['digger', 'builder', 'bowtower', 'firetower'], more: ['tesla', 'sin', 'shield', 'repair', 'crossbow', 'miner', 'bandit', 'archer', 'olddragon', 'catapult', 'factory'] },
+    towers: { core: ['digger', 'builder', 'bowtower', 'firetower'], more: ['tesla', 'shield', 'repair', 'crossbow', 'miner', 'bandit', 'archer', 'olddragon', 'catapult', 'factory'] },
     pack: { core: ['digger', 'alpha', 'wolf', 'bat', 'bear'], more: ['poacher', 'archer', 'miner', 'crossbow', 'bandit', 'shield', 'healer'] },
     spells: { core: ['digger', 'archmage', 'bolt', 'quake', 'tornado'], more: ['shield', 'archer', 'bandit', 'knight', 'miner', 'waxgiant', 'crossbow'] },
     army: { core: ['digger', 'knight', 'archer', 'banner'], more: ['bandit', 'shield', 'healer', 'giant', 'black', 'crossbow', 'miner', 'ram', 'harpoon', 'bear'] }
