@@ -94,9 +94,9 @@
       const l = []; for (const h of hunters) { const path = h.far ? far(h.u, bellMe) : c.H(h.u.x, h.u.y); if (path <= h.r + .4) l.push(h.d); else if (path <= h.r + 3) l.push(h.d * .3); } l.sort((p, q) => q - p); const d = (l[0] || 0) + (l[1] || 0) + (l[2] || 0); if (d) v -= care * ((bell(bellMe.hp) - bell(bellMe.hp - d)) * .75 + (d >= bellMe.hp ? 60 : 0));
     }
     // the race: whose bell falls first
-    const goer = (u, D) => { const q = card(u), d = B.power(b, u); return !d || u.k === 'wall' || q.boom ? 0 : isB(u) ? 0 : [Math.max(0, Math.ceil((D(u.x, u.y) - B.reach(b, u)) / Math.max(1, u.move || q.move || 1) - .05)) + (u.stun ? 1 : 0), d]; };
-    const aim = bad.find(u => u.k === 'bell' && u.o === c.focus); if (aim) v += Q.race / (.6 + clock(aim.hp, mine.map(u => goer(u, card(u).fly ? c.F : c.G)).filter(Boolean)));
-    const T = clock(bellMe.hp, bad.filter(u => u.k !== 'bell').map(u => goer(u, card(u).fly ? (x, y) => far({ x, y }, bellMe) : c.H)).filter(Boolean)); v -= Q.race * Q.risk / (.6 + T); const home2 = 1 + Q.alarm / (1 + T);
+    const goer = (u, D, t) => { const q = card(u), d = B.power(b, u, t); return !d || u.k === 'wall' || q.boom ? 0 : isB(u) ? 0 : [Math.max(0, Math.ceil((D(u.x, u.y) - B.reach(b, u)) / Math.max(1, u.move || q.move || 1) - .05)) + (u.stun ? 1 : 0), d]; };
+    const aim = bad.find(u => u.k === 'bell' && u.o === c.focus); if (aim) v += Q.race / (.6 + clock(aim.hp, mine.map(u => goer(u, card(u).fly ? c.F : c.G, aim)).filter(Boolean)));
+    const T = clock(bellMe.hp, bad.filter(u => u.k !== 'bell').map(u => goer(u, card(u).fly ? (x, y) => far({ x, y }, bellMe) : c.H, bellMe)).filter(Boolean)); v -= Q.race * Q.risk / (.6 + T); const home2 = 1 + Q.alarm / (1 + T);
     // essence fields it holds: walls on the side the enemy comes from, and troops that stay near when somebody wants the field
     const held = [], raid = []; for (const w of c.wells) { const p = { x: w[0], y: w[1] }, h = mine.find(t => t.k !== 'wall' && B.on(t, w[0], w[1])); if (!h) continue; let e = null, m = 6; for (const q of hunters) if (!isB(q.u) && far(q.u, p) < m) { m = far(q.u, p); e = q; } if (!e) continue; held.push(w); if (m <= 4) raid.push(e.u);
       if (!e.q.fly) { const l = []; for (const t of mine) if ((t.k === 'wall' || t.wall) && far(t, p) === 1 && Math.hypot(t.x - e.u.x, t.y - e.u.y) < Math.hypot(p.x - e.u.x, p.y - e.u.y)) l.push(Math.min(1.6, .5 + t.hp / 60)); l.sort((x, y) => y - x).slice(0, 3).forEach((x, i) => { v += Q.keepW * x * w[2] * (1 - i * .25) * (h.k === 'digger' ? 1.25 : 1) * Math.min(1, later / 3); }); } }
@@ -114,7 +114,7 @@
     }
     // hits that are still possible this turn
     if (b.turn === seat && B.actsLeft(b) >= 0) {
-      const g = []; for (const u of mine) { if (u.stun || u.k === 'wall' || B.hitsLeft(b, u) <= 0) continue; const q = card(u); let best = 0; if (q.boom) { for (const t of B.targets(b, u)) best += gain(b, t, q.boom, W, c); best -= W.get(u); } else { const d = q.heal || B.power(b, u); if (!d) continue; for (const t of B.targets(b, u)) { const s = q.heal ? Math.min(d, t.k === 'waxarmy' && q.mould ? 20 : t.max - t.hp) * .055 : gain(b, t, d, W, c); if (s > best) best = s; } } if (best > 0) g.push([best, u.id in b.struck]); }
+      const g = []; for (const u of mine) { if (u.stun || u.k === 'wall' || B.hitsLeft(b, u) <= 0) continue; const q = card(u); let best = 0; if (q.boom) { for (const t of B.targets(b, u)) best += gain(b, t, q.boom, W, c); best -= W.get(u); } else { const d = q.heal || B.power(b, u); if (!d) continue; for (const t of B.targets(b, u)) { const s = q.heal ? Math.min(d, t.k === 'waxarmy' && q.mould ? 20 : t.max - t.hp) * .055 : gain(b, t, u.k === 'ram' ? B.power(b, u, t) : d, W, c); if (s > best) best = s; } } if (best > 0) g.push([best, u.id in b.struck]); }
       let n = B.actsLeft(b); g.sort((p, q) => q[0] - p[0]); for (const [s, free] of g) if (free || n-- > 0) v += s * Q.hit;
     }
     return v;

@@ -8,8 +8,9 @@
     master1: { name: 'Game Master 1v1', size: 2, min: 2, teams: false, gm: true, duel: true, text: 'A duel of two others. You host, watch and see both decks' },
     master: { name: 'Game Master', size: 4, min: 2, teams: false, gm: true, text: 'Free for all for up to four. You host, watch and see every deck' }
   };
+  /* prize: seconds for whoever breaks a bell while the battle goes on; with a fixed time per turn they count for the running turn. */
   /* thinking time. min: minutes each player has for the whole battle, like a chess clock; 0: a fixed time per turn instead */
-  const TIMES = { 3: { name: '3 min', min: 3 }, 5: { name: '5 min', min: 5 }, 10: { name: '10 min', min: 10 }, 20: { name: '20 min', min: 20 }, turn: { name: '90 s a turn', min: 0 } }, LEVELS = { easy: { name: 'Easy' }, normal: { name: 'Normal' }, hard: { name: 'Hard' } }, THEMES = ['Greenlands', 'Frozen Lake', 'Ashlands', 'Desert Ruins'], mapOf = m => /^[0-3]$/.test(String(m)) ? String(m) : 'random', timeOf = t => Object.hasOwn(TIMES, t) ? String(t) : '10';
+  const TIMES = { 3: { name: '3 min', min: 3, prize: 30 }, 5: { name: '5 min', min: 5, prize: 60 }, 10: { name: '10 min', min: 10, prize: 120 }, 20: { name: '20 min', min: 20, prize: 240 }, turn: { name: '90 s a turn', min: 0, prize: 30 } }, LEVELS = { easy: { name: 'Easy' }, normal: { name: 'Normal' }, hard: { name: 'Hard' } }, THEMES = ['Greenlands', 'Frozen Lake', 'Ashlands', 'Desert Ruins'], mapOf = m => /^[0-3]$/.test(String(m)) ? String(m) : 'random', timeOf = t => Object.hasOwn(TIMES, t) ? String(t) : '10';
   const CRESTS = ['flame', 'moon', 'sun', 'sword', 'crown', 'eye'];
   const PARTY_MAX = 4;
   const clean = (s, n) => String(s == null ? '' : s).normalize('NFKC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -80,16 +81,17 @@
       const used = [];
       r.war = War.make(MODES[r.mode].duel ? 'duel' : 'quad', r.slots.map(s => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), d))(Bot.deck(Math.random, used)) } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
       if (r.map !== 'random') r.war.theme = +r.map;
-      r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot, level: s.level, picked: s.picked } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
+      r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot, level: s.level, picked: s.picked } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.war.prize = TIMES[r.time].prize; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
     }
     clock(r) {
       clearTimeout(r.tick); const b = r.war, now = Date.now(), was = r.run; if (!b) return;
       if (r.clocks && r.run) { r.clocks[r.run.seat] = Math.max(0, r.clocks[r.run.seat] - Math.max(0, now - r.run.from)); r.run = null; }
+      let more = 0; for (const e of b.events) if (e.n > r.evN && e.t === 'prize') { const p = e.s * this.minute / 60; if (r.clocks) r.clocks[e.o] += p; else if (e.o === b.turn) more += p; }
       if (b.winner != null) return; const seat = b.turn, mark = b.round + ':' + b.turn, fresh = r.mark !== mark;
       // r.free: when everything that happened so far has been seen. A player's clock starts once the turns of the others have been seen (at most 8 s) or with his first move, and then runs without a break,
       // also during his own moves; before, every move added its own pause and the clock of a fast player hardly ever ran. Bots do not pay for the pauses they make for the others to watch
       const ms = War.span(b, r.evN), bot = r.seats[seat].bot; r.evN = b.n; if (was && !r.seats[was.seat].bot) r.free = now; /* who plays has seen what came before */ r.free = Math.min(now + 16000, Math.max(now, r.free || 0) + ms); r.mark = mark; const start = bot ? r.free : Math.min(r.free, now + 8000);
-      if (r.clocks) { r.run = { seat, from: fresh || bot || !was ? start : now }; r.ends = r.run.from + r.clocks[seat]; } else r.ends = fresh ? start + War.RULES.turn * 1000 : bot ? r.ends + ms : r.ends;
+      if (r.clocks) { r.run = { seat, from: fresh || bot || !was ? start : now }; r.ends = r.run.from + r.clocks[seat]; } else r.ends = fresh ? start + War.RULES.turn * 1000 : (bot ? r.ends + ms : r.ends) + more;
       r.tick = setTimeout(() => { if (r.war !== b || b.winner != null || mark !== b.round + ':' + b.turn) return; War.act(b, seat, r.clocks ? { a: 'giveup', why: 'time' } : { a: 'end' }); this.clock(r); this.push(); }, Math.max(0, r.ends - now) + 60);
       if (fresh) { clearTimeout(r.botT); if (r.seats[seat].bot) this.brain(r, b, seat); }
     }

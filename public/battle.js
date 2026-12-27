@@ -43,7 +43,7 @@
     giant: T('Giant', 5, 80, 20, { range: 2, slow: true, text: 'Can only move every second round.' }),
     healer: T('Healer', 5, 20, 0, { range: 3, heal: 30, text: 'Heals a troop by 30.' }),
     dragon: T('Dragon', 5, 30, 15, { fire: true, range: 2, fly: true, air: true }),
-    ram: T('Battering Ram', 5, 50, 15, { move: 2, siege: true, ramp: [15, 30, 45, 60], text: 'Hits harder every time: 15, 30, 45, 60.' }),
+    ram: T('Battering Ram', 5, 50, 15, { move: 2, siege: true, ramp: [15, 30, 45, 60], text: 'Hits harder every time it hits the same building: 15, 30, 45, 60. On another building it starts again at 15.' }),
     waxhut: B('Wax Hut', 5, 15, 0, { text: 'Makes a Wax Soldier every round.' }),
     inferno: Z('Inferno', 7, { w: 4, h: 2, text: '30 damage in a 2x4 area.' }),
     factory: B('Essence Factory', 5, 30, 0, { gain: 2, well: true, text: 'Gives 2 more essence in every essence round. Only stands on essence fields outside of the bases that one of your troops holds.' }),
@@ -143,11 +143,14 @@
   }
   /* the Pack Leader is as strong as his pack; the Archmage grows with every spell, by what it costs: [life, damage] */
   const lore = c => [[5, 0], [10, 0], [5, 5], [10, 5], [15, 5]][Math.max(2, Math.min(6, c)) - 2], pack = (b, u) => u.k === 'alpha' ? Math.min(20, 5 * b.units.filter(t => t !== u && t.o === u.o && card(t).beast).length) : 0;
-  const power = (b, u) => u.k === 'ram' ? CARDS.ram.ramp[Math.min(u.hits, 3)] + u.dmg - 15 : u.k === 'waxarmy' ? count(b, u) * (king(b, u.o) ? 8 : 5) + u.dmg - 25 : u.dmg + (WAXDMG[u.k] && king(b, u.o) ? WAXDMG[u.k] : 0) + pack(b, u);
+  /* the ram only builds up against one building (prey); on another one it starts again. t: what it is about to hit, without t the building it is working on */
+  const swing = (b, u, t) => u.hits && (t ? t.id === u.prey : b.units.some(v => v.id === u.prey)) ? Math.min(u.hits, 3) : 0;
+  const power = (b, u, t) => u.k === 'ram' ? CARDS.ram.ramp[swing(b, u, t)] + u.dmg - 15 : u.k === 'waxarmy' ? count(b, u) * (king(b, u.o) ? 8 : 5) + u.dmg - 25 : u.dmg + (WAXDMG[u.k] && king(b, u.o) ? WAXDMG[u.k] : 0) + pack(b, u);
   const reach = (b, u) => u.k === 'sin' && wellAt(b, u.x, u.y) ? u.range + 2 : u.range;
   const speed = (b, u) => { const c = card(u); return u.glue || (c.slow || u.slow) && u.rest === b.round ? 0 : u.move || c.move || 0; };
 
   const THIRST = 50; // so much life can a Black Knight win back in all
+  let gun = -1; // whose tower or wall is shooting right now; otherwise a hit comes from the player whose turn it is
   function hurt(b, t, d, by, c) {
     t.hp -= d; ev(b, 'hit', { id: t.id, d, x: c ? c[0] : t.x, y: c ? c[1] : t.y });
     if (t.hp > 0) return false;
@@ -155,7 +158,7 @@
     if (t.k === 'waxking') tune(b, t.o);
     if (!isB(t) && t.k !== 'skeleton' && !at(b, t.x, t.y)) { const n = b.units.filter(u => u.k === 'necro' && Math.max(Math.abs(u.x - t.x), Math.abs(u.y - t.y)) <= 4).sort((p, q) => dist(p, t) - dist(q, t))[0]; if (n && t.k !== 'colossus') spawn(b, n.o, 'skeleton', t.x, t.y); }
     if (t.k === 'colossus') spawn(b, t.o, 'waxsoldier', t.x, t.y);
-    if (t.k === 'bell') lose(b, t.o);
+    if (t.k === 'bell') { const o = gun < 0 ? b.turn : gun; lose(b, t.o); if (b.prize && b.winner == null && foes(b, o, t.o) && !b.players[o].out) ev(b, 'prize', { o, s: b.prize }); } // breaking a bell gives thinking time
     if (by && by.k === 'black' && t.k !== 'rock') { const v = Math.min(Math.ceil(t.max / 2), THIRST - (by.drank || 0), by.max - by.hp); if (v > 0) { by.drank = (by.drank || 0) + v; mend(b, by, v); } }
     return true;
   }
@@ -279,7 +282,7 @@
       if (isB(u)) { fire(b, u, [t].concat(c.all ? l.filter(v => v !== t && v.k !== 'rock') : [])); return null; }
       if (c.fire) { const F = line(b, u, t), e = F[F.length - 1][1], d = power(b, u); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, d, u, z)); return null; }
       const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1], heal: !!c.heal }); if (c.heal) { if (c.mould && t.k === 'waxarmy') { const per = crowned(b, t.o), n = Math.min(5, count(b, t) + 2); t.max = Math.max(t.max, n * per); mend(b, t, 2 * per); } else mend(b, t, c.heal); return null; }
-      const d = power(b, u); if (u.k === 'ram') u.hits++; if (hurt(b, t, d, u, z)) return null; if (c.glue && !isB(t) && !card(t).noFreeze) { t.glue = 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y, glue: true }); } if (c.stun && !isB(t) && !card(t).noFreeze) { t.stun = true; delete t.shock; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
+      const d = power(b, u, t); if (u.k === 'ram') { u.hits = swing(b, u, t) + 1; u.prey = t.id; } if (hurt(b, t, d, u, z)) return null; if (c.glue && !isB(t) && !card(t).noFreeze) { t.glue = 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y, glue: true }); } if (c.stun && !isB(t) && !card(t).noFreeze) { t.stun = true; delete t.shock; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
     }
     return 'Unknown move.';
   }
@@ -300,7 +303,8 @@
   /* guarded walls shoot by themselves the moment an enemy troop comes into their range or fights there, once per round, or at the end of their owner's turn.
      Towers do that only once between two essence rounds; every other shot is an attack their owner makes instead of moving a troop */
   const inReach = (b, w, t) => t.k !== 'rock' && canHit(b, w, t) && near(b, w, t, reach(b, w)), tired = w => w.k === 'wall' ? w.shot : w.auto, tire = w => { if (w.k === 'wall') w.shot = true; else w.auto = true; };
-  function fire(b, w, l) {
+  function fire(b, w, l) { const was = gun; gun = w.o; try { shoot(b, w, l); } finally { gun = was; } }
+  function shoot(b, w, l) {
     const c = card(w); if (c.fire) { const F = line(b, w, l[0]), e = F[F.length - 1][1]; ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, power(b, w), null, z)); return; } let froze = !c.all; for (const t of c.all ? l : [l[0]]) { if (!b.units.includes(t)) continue; const z = spot(w, t); ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: z[0], ty: z[1] }); const by = c.splash ? b.units.filter(v => v !== t && v.k !== 'rock' && foes(b, v.o, w.o) && cells(v).some(q => Math.max(Math.abs(q[0] - z[0]), Math.abs(q[1] - z[1])) <= 1)) : []; const dead = hurt(b, t, power(b, w), null, z); if (!dead && !froze && !isB(t) && !card(t).noFreeze) { froze = true; t.stun = b.turn === t.o ? 2 : 1; t.shock = true; ev(b, 'stun', { id: t.id, x: t.x, y: t.y, shock: true }); } by.forEach(v => b.units.includes(v) && hurt(b, v, c.splash, null)); }
   }
   /* fire does not stop at the first one: every enemy on the straight line through the target burns too, as far as the fire reaches */
@@ -328,7 +332,7 @@
   /* walking distance to a point, walls and troops count as extra steps */
   function field(b, goal, fly) { const D = new Map([[goal.join(), 0]]), q = [goal]; while (q.length) { q.sort((p, r) => D.get(p.join()) - D.get(r.join())); const [x, y] = q.shift(); for (const [dx, dy] of DIR8) { if (!fly && shut(b, x, y, dx, dy)) continue; const k = (x + dx) + ',' + (y + dy); if (!MAPS[b.map].has.has(k)) continue; const w = at(b, x + dx, y + dy), d = D.get(x + ',' + y) + 1 + (w && !fly ? w.k === 'wall' || w.k === 'rock' ? 3 : 1 : 0); if (!D.has(k) || d < D.get(k)) { D.set(k, d); q.push([x + dx, y + dy]); } } } return D; }
   /* how long the events after number n are seen, in ms of real time */
-  const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
+  const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, prize: 1100, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
   const api = { king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
