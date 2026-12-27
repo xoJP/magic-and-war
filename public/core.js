@@ -72,7 +72,7 @@
     do_solo(p, m) {
       if (p.party && this.parties.get(p.party).members.length > 1) return this.fail(p, 'Leave your group first to practise alone.');
       this.do_create(p, { mode: Object.hasOwn(MODES, m.mode) && !MODES[m.mode].gm ? m.mode : 'duel', time: m.time, map: m.map, open: false, name: 'Practice' }); const r = this.mine(p); if (!r) return;
-      for (let i = 1; i < r.slots.length; i++) this.do_bot(p, { slot: i }); r.level = Object.hasOwn(LEVELS, m.level) ? m.level : 'normal'; this.fight(r);
+      r.level = Object.hasOwn(LEVELS, m.level) ? m.level : 'normal'; r.solo = true; for (let i = 1; i < r.slots.length; i++) this.do_bot(p, { slot: i }); this.fight(r);
     }
     /* battles */
     fight(r) {
@@ -80,7 +80,7 @@
       const used = [];
       r.war = War.make(MODES[r.mode].duel ? 'duel' : 'quad', r.slots.map(s => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), d))(Bot.deck(Math.random, used)) } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
       if (r.map !== 'random') r.war.theme = +r.map;
-      r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
+      r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot, level: s.level, picked: s.picked } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
     }
     clock(r) {
       clearTimeout(r.tick); const b = r.war, now = Date.now(), was = r.run; if (!b) return;
@@ -95,7 +95,7 @@
     }
     /* a computer player's turn: it looks at the map, makes up a plan for the whole turn (bit by bit, so the server never stands still) and then plays it with the pauses a person needs */
     brain(r, b, seat) {
-      const friend = r.seats.some((s, i) => !s.bot && !War.foes(b, i, seat)), skill = Bot.SKILL[friend ? 'hard' : r.level || 'normal'], pace = this.pace / 1300, on = () => r.war === b && b.winner == null && b.turn === seat, t0 = Date.now(), think = Bot.turn(b, seat, skill, () => Date.now() - t0 > 3500 * pace); let list = null, was = null, n = 0;
+      const friend = r.seats.some((s, i) => !s.bot && !War.foes(b, i, seat)), skill = Bot.SKILL[friend && r.solo && !r.seats[seat].picked ? 'hard' : r.seats[seat].level || r.level || 'normal'], pace = this.pace / 1300, on = () => r.war === b && b.winner == null && b.turn === seat, t0 = Date.now(), think = Bot.turn(b, seat, skill, () => Date.now() - t0 > 3500 * pace); let list = null, was = null, n = 0;
       const share = Bot.share(b, r.clocks ? r.clocks[seat] * 60000 / this.minute : null) * pace * (b.players.length > 2 ? .7 : 1), later = (f, ms) => { r.botT = setTimeout(f, ms); };
       const mull = () => { if (!on()) return; const s = Date.now(); for (;;) { const x = think.next(); if (x.done) { list = x.value; const left = r.clocks ? r.clocks[seat] * 60000 / this.minute : 1e6; if (left < 60000) list = list.slice(0, left < 20000 ? 1 : left < 40000 ? 2 : 3); break; } if (Date.now() - s >= 6) return later(mull, 20 * pace); } next(t0); };
       const next = since => { const w = list[n] || { m: { a: 'end' }, lead: 9 }; later(() => play(w), Math.max(0, Math.max(r.free, since) - Date.now() + Bot.pause(b, w, was, share))); };
@@ -161,6 +161,8 @@
       if (here.length > size) return this.fail(p, `${MODES[m.mode].name} only fits ${size} players.`);
       r.mode = m.mode; r.gm = gm ? p.id : null; r.slots = here.concat(Array(size - here.length).fill(null)); this.unready(r); this.check(r);
     }
+    /* how good one computer player is; the host picks it for each of them. A new one starts with the level picked last */
+    do_level(p, m) { const r = this.hosted(p), s = r && r.slots[m.slot | 0]; if (!s || !s.bot || !Object.hasOwn(LEVELS, m.level)) return; s.level = r.level = m.level; s.picked = true; }
     do_time(p, m) { const r = this.hosted(p); if (!r || !Object.hasOwn(TIMES, m.time)) return; r.time = String(m.time); this.unready(r); this.check(r); }
     do_map(p, m) { const r = this.hosted(p); if (!r) return; r.map = mapOf(m.map); this.unready(r); this.check(r); }
     do_open(p, m) { const r = this.hosted(p); if (r) r.open = !!m.open; }
@@ -169,7 +171,7 @@
       if (i < 0 || i >= r.slots.length || r.slots[i]) return;
       const used = r.slots.filter(s => s && s.bot).map(s => s.name), name = ['Ironclad', 'Hexer', 'Warden', 'Raider'].find(n => !used.includes(n));
       const taken = r.slots.filter(Boolean).map(s => s.bot ? s.crest : this.players.get(s.id).crest);
-      r.slots[i] = { id: 'bot' + (++this.n), bot: true, name, crest: CRESTS.find(c => !taken.includes(c)) || 'eye', ready: true }; this.check(r);
+      r.slots[i] = { id: 'bot' + (++this.n), bot: true, name, crest: CRESTS.find(c => !taken.includes(c)) || 'eye', ready: true, level: r.level || 'normal' }; this.check(r);
     }
     do_kick(p, m) {
       const r = this.hosted(p); if (!r || m.id === p.id) return;
