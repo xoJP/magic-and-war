@@ -2,9 +2,10 @@
 (function (root) {
   const War = typeof module !== 'undefined' && module.exports ? require('./battle.js') : root.MWB, Bot = typeof module !== 'undefined' && module.exports ? require('./bot.js') : root.MWBot;
   const MODES = {
-    duel: { name: 'Duel', size: 2, min: 2, teams: false, text: 'One against one' },
+    duel: { name: 'Duel', duel: true, size: 2, min: 2, teams: false, text: 'One against one' },
     ffa: { name: 'Free for all', size: 4, min: 2, teams: false, text: 'Up to four, last bell standing' },
     teams: { name: 'Two against two', size: 4, min: 4, teams: true, text: 'Two teams, two bells each' },
+    master1: { name: 'Game Master 1v1', size: 2, min: 2, teams: false, gm: true, duel: true, text: 'A duel of two others. You host, watch and see both decks' },
     master: { name: 'Game Master', size: 4, min: 2, teams: false, gm: true, text: 'Free for all for up to four. You host, watch and see every deck' }
   };
   /* thinking time. min: minutes each player has for the whole battle, like a chess clock; 0: a fixed time per turn instead */
@@ -77,7 +78,7 @@
     fight(r) {
       clearInterval(r.timer); r.timer = null; r.phase = 'battle'; r.left = 0;
       const used = [];
-      r.war = War.make(r.mode === 'duel' ? 'duel' : 'quad', r.slots.map(s => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), d))(Bot.deck(Math.random, used)) } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
+      r.war = War.make(MODES[r.mode].duel ? 'duel' : 'quad', r.slots.map(s => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), d))(Bot.deck(Math.random, used)) } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
       if (r.map !== 'random') r.war.theme = +r.map;
       r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
     }
@@ -135,7 +136,7 @@
     do_leave(p) { this.leaveRoom(p); }
     leaveRoom(p) {
       const r = p.room && this.rooms.get(p.room); p.room = null; if (!r) return;
-      const i = r.slots.findIndex(s => s && s.id === p.id); if (i >= 0) r.slots[i] = null; if (r.gm === p.id) { r.gm = null; r.mode = 'ffa'; } // without its game master it goes on as a free for all
+      const i = r.slots.findIndex(s => s && s.id === p.id); if (i >= 0) r.slots[i] = null; if (r.gm === p.id) { r.gm = null; r.mode = MODES[r.mode].duel ? 'duel' : 'ffa'; } // without its game master it goes on as a free for all
       const next = r.gm ? { id: r.gm } : r.slots.find(s => s && !s.bot);
       if (!next) { this.stop(r); this.rooms.delete(r.code); return; }
       this.say(r, null, p.name + ' left');

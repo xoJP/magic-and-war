@@ -8,7 +8,7 @@ const Walls = (() => {
   const lone = m => { let n = 0; for (let i = 0; i < 8; i++) if (m >> i & 1) n++; if (n !== 2) return false; return (m & 3) === 3 || (m & 12) === 12 || (m & 144) === 144 || (m & 96) === 96; }; // runs straight through
   const len = Math.SQRT1_2;
   /* a gate is a gatehouse of the wall's own stone. side: its front is hidden behind the next wall, so the way leads through from left to right */
-  const GY = .33, side = S => !!(S.m & 52);
+  const GY = .33, PF = .39, side = S => !!(S.m & 52);
 
   /* the shape around one field: S = { t tier, m mask of linked neighbours, n tier of each neighbour, p platform for a tower } */
   function shape(S, x, y, o) {
@@ -18,7 +18,7 @@ const Walls = (() => {
       if (S.n[i] !== S.t && i < 4) { const q = Math.max(Math.abs(a - .5) - .12, b - W - .06); if (q < hi) { hi = q; o.k = 2; t = Math.max(S.t, S.n[i]); } } else if (S.n[i] !== S.t) { const q = box(x - dx / 2, y - dy / 2, .25, .25, .05); if (q < hi) { hi = q; o.k = 2; t = Math.max(S.t, S.n[i]); } } }
     if (o.k === 2) { o.d = hi; o.t = t; return lay(o, x, y, H + .09, 0); }
     o.t = S.t;
-    if (S.p) { const q = box(x, y, .44, .4, .1); if (q < .04) { o.d = q; o.k = 1; return lay(o, x, y, H, 0); } }
+    if (S.p) { const q = S.t > 3 ? Math.max(box(x, y, .43, PF, .02), (Math.abs(x) + Math.abs(y)) * len - .5) : box(x, y, .43, PF, S.t === 1 ? .1 : .05); if (q < .035) { o.d = q; o.k = 1; return lay(o, x, y, H, 1); } } // a bastion: the tower stands behind its battlements
     else if (S.g) { const q = side(S) ? box(x, y, .31, .46, .04) : box(x, y, .45, GY, .04); if (q < .035) { o.d = q; o.k = 1; return lay(o, x, y, NH, 1); } }
     else if (!m) { const q = box(x, y, .42, .29, S.t === 1 ? .1 : .05); if (q < .035) { o.d = q; o.k = 1; return lay(o, x, y, NH, 1); } }
     else if (!lone(m)) { const q = S.t > 3 ? Math.max(box(x, y, NODE, NODE, .02), (Math.abs(x) + Math.abs(y)) * len - NODE * 1.2) : box(x, y, NODE, NODE, S.t === 1 ? .12 : .06); if (q < .035) { o.d = q; o.k = 1; return lay(o, x, y, NH, 1); } }
@@ -53,13 +53,15 @@ const Walls = (() => {
     c = document.createElement('canvas'); c.width = w + 2; c.height = up + dep + 2; const g = c.getContext('2d'), im = g.createImageData(c.width, c.height), ys = PAD - 1;
     for (let q = 0; q < c.height; q++) for (let i = 0; i < c.width; i++) { const I = i + PAD - 1, Q = q + ys, n = Q * w2 + I, j = src[n]; if (j < -900 || Q >= h2) continue; if (j < PAD - 1 || j > PAD + dep) continue; let ink = 0; for (let k = 1; k < 4 && !ink; k++) { const lo = n - k, hi = n + k, u = n - k * w2, v = n + k * w2; let s = 999; if (I >= k && src[lo] < s) s = src[lo]; if (I + k < w2 && src[hi] < s) s = src[hi]; if (u >= 0 && src[u] < s) s = src[u]; if (v < src.length && src[v] < s) s = src[v]; if (s < -900 || s < j - 8) ink = k < 3 ? 1 : .5; }
       const M = MAT[tt[j * w2 + I]].ink, p = (q * c.width + i) * 4; for (let k = 0; k < 3; k++) im.data[p + k] = col[n * 3 + k] * (1 - ink) + M[k] * ink; im.data[p + 3] = 255; }
-    g.putImageData(im, 0, 0); if (!S.joint) trim(g, S, own); if (cache.size > 260) cache.delete(cache.keys().next().value); cache.set(id, c); return c;
+    g.putImageData(im, 0, 0); if (!S.joint) trim(g, S, own);
+    if (S.p) { // the front battlements once more, alone: they are painted over the foot of the tower
+      const f = c.front = document.createElement('canvas'); f.width = c.width; f.height = c.height; const h = f.getContext('2d'), a = g.getImageData(0, 0, c.width, c.height), lim = (PF - .1 + D) * R + PAD; for (let q = 0; q < c.height; q++) for (let i = 0; i < c.width; i++) { const n = (q + ys) * w2 + i + PAD - 1; if (!(src[n] >= lim)) a.data[(q * c.width + i) * 4 + 3] = 0; } h.putImageData(a, 0, 0); } if (cache.size > 260) cache.delete(cache.keys().next().value); cache.set(id, c); return c;
   }
   /* which front face can carry a banner, and where */
-  const face = S => S.m & (4 | 16 | 32) || (S.m & 12) === 8 && lone(S.m) ? null : S.p ? .4 : !S.m ? .29 : lone(S.m) ? (S.m & 3) === 3 ? W : null : NODE;
+  const face = S => S.m & (4 | 16 | 32) || (S.m & 12) === 8 && lone(S.m) ? null : S.p ? PF : !S.m ? .29 : lone(S.m) ? (S.m & 3) === 3 ? W : null : NODE;
   function gateTrim(g, S, own) {
     g.save(); g.scale(R, R); g.translate(.5 + 1 / R, TOP + .5 + 1 / R); const P = (c, d, w) => { const q = new Path2D(d); if (w) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.stroke(q); } else { g.fillStyle = c; g.fill(q); } }, t = S.t, rim = ['', '#d9cfae', '#e3e9e7', '#a9b8c4', '#8b93b8'][t], ink = ['', '#26221a', '#1e262c', '#10161c', '#0a0a16'][t], wood = t > 2 ? ['#5a3826', '#7a5036', '#432818'] : ['#8a5c34', '#aa7848', '#6b4526'], band = t === 4 ? '#d9ab55' : t === 3 ? '#8fa0ae' : '#2c3640';
-    if (!side(S)) { const h = S.p ? H : NH, w = .25, y = -(h - .215), r = .2, arch = (a, b) => `M${-a} 0V${y}A${a} ${b} 0 0 1 ${a} ${y}V0Z`; g.translate(0, S.p ? .4 : GY);
+    if (!side(S)) { const h = S.p ? H : NH, w = .25, y = -(h - .215), r = .2, arch = (a, b) => `M${-a} 0V${y}A${a} ${b} 0 0 1 ${a} ${y}V0Z`; g.translate(0, S.p ? PF : GY);
       P(ink, arch(w + .05, r + .045)); P(rim, arch(w + .036, r + .032)); for (let i = 0; i <= 8; i++) { const a = Math.PI * i / 8, c = Math.cos(a), s = Math.sin(a); P('rgba(10,12,18,.55)', `M${-c * w} ${y - s * r}L${-c * (w + .036)} ${y - s * (r + .032)}`, .009); } P('rgba(10,12,18,.5)', `M${-w - .036} ${y / 2}H${-w}M${w + .036} ${y / 2}H${w}`, .009); P(ink, arch(w + .006, r + .006));
       g.save(); g.clip(new Path2D(arch(w, r)));
       if (S.g === 2) { P('#0a0f13', `M-.3 0V-.6H.3V0Z`); P('#8d8776', 'M-.23 0L-.13 -.12H.13L.23 0Z'); P('#b3ab95', 'M-.1 0L-.055 -.12H.055L.1 0Z'); for (const s of [-1, 1]) { P(wood[2], `M${s * .24} .02V-.6L${s * .15} -.5V-.09Z`); P(band, `M${s * .24} -.07L${s * .15} -.14M${s * .24} -.2L${s * .15} -.23`, .022); } }
@@ -82,8 +84,8 @@ const Walls = (() => {
     const key = (o, x, y) => o + ':' + Math.round(x * 2) + ',' + Math.round(y * 2), at = new Map(ws.map(w => [key(w.o, w.x, w.y), w])), get = (w, i, a = 0) => at.get(key(w.o, w.x + DIR[i][0], w.y + DIR[i][1])), out = [];
     for (const w of ws) { let m = 0; const n = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < 8; i++) { const v = get(w, i); if (!v) { n[i] = w.t; continue; } if (i > 3 && (at.has(key(w.o, w.x + DIR[i][0], w.y)) || at.has(key(w.o, w.x, w.y + DIR[i][1])))) { n[i] = w.t; continue; } m |= 1 << i; n[i] = v.t;
         if (i > 5) out.push({ y: w.y - .5, w, S: { t: w.t, n: v.t, joint: DIR[i] }, x: w.x + DIR[i][0] / 2, J: .42 }); }
-      w.S = { t: w.t, m, n, p: w.p, g: w.g || 0 }; out.push({ y: w.y, w, S: w.S, x: w.x, J: .5, cell: 1 }); }
-    for (const p of out) p.draw = g => { const c = paint(p.S, p.w.own), b = p.w.born == null ? 1 : p.w.born, x = (p.x - p.J) * s, y = (p.y - p.J - TOP + (1 - b) * .4) * s, k = s / R; g.globalAlpha = b; g.drawImage(c, x - k, y - k, c.width * k, c.height * k); if (p.w.flash) { g.globalAlpha = p.w.flash * b * .8; g.filter = 'brightness(0) invert(1)'; g.drawImage(c, x - k, y - k, c.width * k, c.height * k); g.filter = 'none'; } g.globalAlpha = 1; };
+      w.S = { t: w.t, m, n, p: w.p, g: w.g || 0 }; out.push({ y: w.y, w, S: w.S, x: w.x, J: .5, cell: 1 }); if (w.p) out.push({ y: w.y + .03, w, S: w.S, x: w.x, J: .5, front: 1, at: w.y }); }
+    for (const p of out) p.draw = g => { let c = paint(p.S, p.w.own); if (p.front) c = c.front; const b = p.w.born == null ? 1 : p.w.born, x = (p.x - p.J) * s, y = ((p.at == null ? p.y : p.at) - p.J - TOP + (1 - b) * .4) * s, k = s / R; g.globalAlpha = b; g.drawImage(c, x - k, y - k, c.width * k, c.height * k); if (p.w.flash) { g.globalAlpha = p.w.flash * b * .8; g.filter = 'brightness(0) invert(1)'; g.drawImage(c, x - k, y - k, c.width * k, c.height * k); g.filter = 'none'; } g.globalAlpha = 1; };
     return out;
   }
   const stand = S => S.p || lone(S.m) ? H : NH; // how high one stands on it
