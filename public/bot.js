@@ -8,7 +8,7 @@
 
   /* ---- decks ---- every idea has cards that belong together (core) and cards that fit to it (more) */
   const IDEAS = {
-    wax: { core: ['digger', 'waxking', 'waxarmy', 'waxsoldier'], more: ['waxhut', 'waxdragon', 'colossus', 'waxgiant', 'waxgiant', 'banner', 'archer', 'miner'] },
+    wax: { core: ['digger', 'waxking', 'waxarmy', 'waxsoldier'], more: ['waxhut', 'waxdragon', 'colossus', 'waxgiant', 'waxarcher', 'waxarcher', 'waxmage', 'candlemaker', 'miner'] },
     beasts: { core: ['digger', 'poacher', 'bear', 'wolf'], more: ['banner', 'bat', 'dragon', 'archer', 'crossbow', 'ram', 'bandit', 'black', 'miner'] },
     fortress: { core: ['digger', 'bowtower', 'catapult', 'crossbow'], more: ['tesla', 'firetower', 'sin', 'repair', 'factory', 'bandit', 'mountain', 'minigolem', 'golem', 'shield', 'archer', 'giant', 'miner'] },
     ritual: { core: ['digger', 'book', 'anchoron', 'knight'], more: ['bandit', 'waxarmy', 'crossbow', 'archer', 'shield', 'wolf', 'miner', 'waxgiant'] },
@@ -44,7 +44,7 @@
     if (u.k === 'rock') return 0; if (u.k === 'wall') return body * Q.wall + u.dmg * .04;
     if (u.k === 'egg') return .25 * Math.pow(B.brood(u.age)[0], .6) * r + .13 * B.brood(u.age)[1] * (.5 + .5 * r) + 1.5 + (u.age < 7 ? 1.1 : -1.4);
     const pw = B.power(b, u), rng = B.reach(b, u), mv = u.move || c.move || 0; let a = .11 * pw * (1 + .22 * (rng - 1)) * (c.kind === 'building' ? .8 : 1 + .12 * (mv - 1)); if (c.siege) a *= .8;
-    if (c.fly) a += .5; if (c.stun || c.all) a += 1; if (c.fire) a += .4; if (c.hook) a += .8; if (c.splash) a += .5; if (c.heal) a += c.fix ? .7 : 1.7; if (u.left) a += u.left * 1.05; if (c.boom) a += 1.5; if (c.slow) a -= .4; if (c.ramp) a += .8;
+    if (c.fly) a += .5; if (c.stun || c.all) a += 1; if (c.glue) a += .6; if (c.fire) a += .4; if (c.hook) a += .8; if (c.splash) a += .5; if (c.heal) a += c.fix ? .7 : 1.7; if (u.left) a += u.left * 1.05; if (c.boom) a += 1.5; if (c.slow) a -= .4; if (c.ramp) a += .8;
     if (u.k === 'digger') a += .7; if (u.k === 'waxhut') a += 3; if (u.k === 'factory') a += .8; if (u.k === 'waxking') a += .8; if (u.k === 'builder') a += 2.5; if (u.k === 'archmage') a += 2; if (u.k === 'necro') a += 2.2;
     return a * (.55 + .45 * r) + body;
   }
@@ -75,7 +75,7 @@
     Q = c.q || BASE;
     if (b.winner != null) return b.winner === B.side(b, seat) ? 1e5 : -1e5; if (b.players[seat].out) return -1e5;
     const mine = [], bad = [], P = b.players[seat]; let v = 0, bellMe = null; const W = new Map();
-    for (const u of b.units) { if (u.o < 0) continue; const enemy = foes(b, u.o, seat), k = enemy ? u.o === c.focus ? 1 : .62 : u.o === seat ? 1 : .7; if (u.k === 'bell') { v += (enemy ? -k : k) * bell(u.hp); if (u.o === seat) bellMe = u; if (enemy) bad.push(u); continue; } const w = worth(b, u); W.set(u, w); v += (enemy ? -k : k) * w; if (enemy) bad.push(u); else if (u.o === seat) mine.push(u); if (u.stun && !isB(u)) v += (enemy ? .3 : -.3) * w * (enemy ? k : 1); }
+    for (const u of b.units) { if (u.o < 0) continue; const enemy = foes(b, u.o, seat), k = enemy ? u.o === c.focus ? 1 : .62 : u.o === seat ? 1 : .7; if (u.k === 'bell') { v += (enemy ? -k : k) * bell(u.hp); if (u.o === seat) bellMe = u; if (enemy) bad.push(u); continue; } const w = worth(b, u); W.set(u, w); v += (enemy ? -k : k) * w; if (enemy) bad.push(u); else if (u.o === seat) mine.push(u); if (u.glue && !u.stun) v += (enemy ? .13 : -.13) * w * (enemy ? k : 1); if (u.stun && !isB(u)) v += (enemy ? .3 : -.3) * w * (enemy ? k : 1); }
     if (!bellMe) return -1e5;
     // who has the stronger army? The stronger one may take risks and break walls, the weaker one is careful
     let army = 0, foe = 4; for (const [u, w] of W) if (u.k !== 'wall' && !(isB(u) && u.k !== 'golem') && u.k !== 'digger') { if (u.o === seat) army += w; else if (foes(b, u.o, seat)) foe += u.o === c.focus ? w : w * .5; }
@@ -85,7 +85,7 @@
     if (c.rite && b.turn === seat && [...P.hand, P.kept].includes('anchoron') && b.units.some(u => u.o === seat && u.book)) v += Math.min(15, P.essence) * .7;
     if (P.kept) v += CARDS[P.kept].cost > P.essence ? .5 + CARDS[P.kept].cost * .16 : .9;
     // who could hurt whom next turn
-    const hunters = bad.filter(u => !u.stun && u.k !== 'bell' && (B.power(b, u) > 0 || card(u).boom)).map(u => { const q = card(u); return { u, q, d: q.boom || B.power(b, u), r: B.reach(b, u) + (isB(u) ? 0 : u.move || q.move || 0) + (q.boom ? 1 : 0), far: B.reach(b, u) > 1 || q.fly || isB(u) }; });
+    const hunters = bad.filter(u => !u.stun && u.k !== 'bell' && (B.power(b, u) > 0 || card(u).boom)).map(u => { const q = card(u); return { u, q, d: q.boom || B.power(b, u), r: B.reach(b, u) + (isB(u) || u.glue ? 0 : u.move || q.move || 0) + (q.boom ? 1 : 0), far: B.reach(b, u) > 1 || q.fly || isB(u) }; });
     for (const h of hunters) if (!isB(h.u)) { const d = h.q.fly ? far(h.u, bellMe) : c.H(h.u.x, h.u.y); if (d < 11) v -= Q.press * (11 - d) * Math.min(1.6, .4 + h.d / 25); }
     const danger = hunters.filter(h => !isB(h.u) && far(h.u, bellMe) <= 6);
     care *= Q.fear; if (care) {
@@ -114,7 +114,7 @@
     }
     // hits that are still possible this turn
     if (b.turn === seat && B.actsLeft(b) >= 0) {
-      const g = []; for (const u of mine) { if (u.stun || u.k === 'wall' || B.hitsLeft(b, u) <= 0) continue; const q = card(u); let best = 0; if (q.boom) { for (const t of B.targets(b, u)) best += gain(b, t, q.boom, W, c); best -= W.get(u); } else { const d = q.heal || B.power(b, u); if (!d) continue; for (const t of B.targets(b, u)) { const s = q.heal ? Math.min(d, t.max - t.hp) * .055 : gain(b, t, d, W, c); if (s > best) best = s; } } if (best > 0) g.push([best, u.id in b.struck]); }
+      const g = []; for (const u of mine) { if (u.stun || u.k === 'wall' || B.hitsLeft(b, u) <= 0) continue; const q = card(u); let best = 0; if (q.boom) { for (const t of B.targets(b, u)) best += gain(b, t, q.boom, W, c); best -= W.get(u); } else { const d = q.heal || B.power(b, u); if (!d) continue; for (const t of B.targets(b, u)) { const s = q.heal ? Math.min(d, t.k === 'waxarmy' && q.mould ? 20 : t.max - t.hp) * .055 : gain(b, t, d, W, c); if (s > best) best = s; } } if (best > 0) g.push([best, u.id in b.struck]); }
       let n = B.actsLeft(b); g.sort((p, q) => q[0] - p[0]); for (const [s, free] of g) if (free || n-- > 0) v += s * Q.hit;
     }
     return v;
