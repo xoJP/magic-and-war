@@ -103,7 +103,7 @@
   const side = (b, o) => b.teams ? b.teams[o] : o, foes = (b, a, o) => side(b, a) !== side(b, o), DEFENCE = new Set(['tesla', 'bowtower', 'firetower', 'sin']);
   const isB = u => u.k === 'wall' || u.k === 'bell' || u.k === 'rock' || CARDS[u.k].kind === 'building', card = u => CARDS[u.k] || {};
   /* what an egg of n fields holds: [life, damage] */
-  const brood = n => [30 + 20 * (n - 1), 5 * Math.ceil(n / 2)], nested = (b, o) => b.units.some(u => u.o === o && (u.k === 'egg' || u.k === 'ancient'));
+  const brood = n => [30 + 25 * (n - 1), [0, 5, 10, 10, 15, 15, 20, 25][n]], nested = (b, o) => b.units.some(u => u.o === o && (u.k === 'egg' || u.k === 'ancient'));
   const okDeck = d => Array.isArray(d) && d.length === RULES.deck && new Set(d).size === d.length && d.every(k => Object.hasOwn(CARDS, k) && !CARDS[k].token);
   const ev = (b, t, o) => { b.events.push({ n: ++b.n, t, ...o }); if (b.events.length > 60) b.events.shift(); };
 
