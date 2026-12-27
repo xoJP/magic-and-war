@@ -13,7 +13,7 @@
     bandit: T('Bandit', 2, 20, 15),
     shield: T('Shieldbearer', 2, 30, 5),
     wolf: T('Wolf', 2, 15, 10, { move: 2, beast: 1 }),
-    repair: T('Repairman', 2, 10, 0, { range: 3, heal: 20, fix: true, text: 'Repairs walls and buildings by 20.' }),
+    repair: T('Repairman', 2, 10, 0, { range: 3, heal: 10, fix: true, text: 'Repairs a wall or a building by 10.' }),
     miner: T('Miner', 2, 30, 15, { siege: true }),
     knight: T('Knight', 3, 30, 20),
     crossbow: T('Crossbowman', 3, 10, 20, { range: 2, air: true }),
@@ -94,9 +94,9 @@
     for (let y = 0; y < 17; y++) for (const [a, b] of spans[Math.min(y, 16 - y)]) cells.push(...row(y, a, b)); const ok = new Set(cells.map(c => c.join())), corner = (mx, my) => { const X = x => mx ? 16 - x : x, Y = y => my ? 16 - y : y, z = n => { const o = []; for (let x = 0; x < 6; x++) for (let y = 0; y < 6; y++) if (x + y <= n && ok.has(X(x) + ',' + Y(y))) o.push([X(x), Y(y)]); return o; }; return { bell: [X(1), Y(1)], walls: [], base: z(8), wall: z(7), shop: [X(5.4), Y(.5)] }; };
     MAPS.quad = { w: 17, h: 17, cells, seats: [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)], wells: [[1, 0], [0, 1], [15, 0], [16, 1], [0, 15], [1, 16], [16, 15], [15, 16], [8, 1], [8, 15], [1, 8], [15, 8], [5, 5], [11, 5], [5, 11], [11, 11]].map(c => [...c, 1]).concat([[8, 8, 2]]) };
   }
-  { // two against two (JP's sketch, 27.12.2026): 17 x 9, both partners share one base and one bell. Walls up to the red line, troops up to the yellow one
-    const M = {}, spans = [6, 5, 0, 0, 0, 0, 0, 5, 6], cells = spans.flatMap((a, y) => row(y, a, 16 - a)), zoneOf = (n, r) => [2, 3, 4, 5, 6].flatMap(y => row(y, 0, n)).map(([x, y]) => [r ? 16 - x : x, y]), seat = (r, sy) => ({ bell: [r ? 16 : 0, 4], walls: [], base: zoneOf(3, r), wall: zoneOf(2, r), shop: [r ? 14 : 2, sy] });
-    MAPS.team = { w: 17, h: 9, shared: true, cells, seats: [seat(0, .4), seat(0, 7.6), seat(1, 7.6), seat(1, .4)], wells: [[0, 3, 1], [0, 5, 1], [16, 3, 1], [16, 5, 1], [4, 4, 1], [12, 4, 1], [8, 0, 1], [8, 8, 1], [8, 4, 2]], rocks: [[5, 1], [6, 2], [6, 6], [5, 7], [3, 3], [4, 3], [3, 4], [3, 5], [4, 5]].flatMap(([x, y]) => [[x, y, 30], [16 - x, y, 30]]) };
+  { // two against two (JP's sketch, 27.12.2026, the middle made one field longer on every side): 19 x 11, both partners share one base and one bell. Walls up to the red line, troops up to the yellow one
+    const spans = [6, 5, 5, 0, 0, 0, 0, 0, 5, 5, 6], cells = spans.flatMap((a, y) => row(y, a, 18 - a)), zoneOf = (n, r) => [3, 4, 5, 6, 7].flatMap(y => row(y, 0, n)).map(([x, y]) => [r ? 18 - x : x, y]), seat = (r, sy) => ({ bell: [r ? 18 : 0, 5], walls: [], base: zoneOf(3, r), wall: zoneOf(2, r), shop: [r ? 16 : 2, sy] });
+    MAPS.team = { w: 19, h: 11, shared: true, cells, seats: [seat(0, 1.4), seat(0, 8.6), seat(1, 8.6), seat(1, 1.4)], wells: [[0, 4, 1], [0, 6, 1], [18, 4, 1], [18, 6, 1], [4, 5, 1], [14, 5, 1], [9, 0, 1], [9, 10, 1], [9, 5, 2]], rocks: [[5, 2], [6, 3], [6, 7], [5, 8], [3, 4], [4, 4], [3, 5], [3, 6], [4, 6]].flatMap(([x, y]) => [[x, y, 30], [18 - x, y, 30]]) };
   }
   { // three players, 19 x 18. Three identical bases, each open to its front only. Steps go in all eight directions: 16 between any two bells, 8 from each to the middle. Every group of three wells or rocks below is equally far from its players
     const L = [9, 9, 9, 9, 9, 3, 5, 6, 6, 5, 5, 3, 2, 2, 2, 2, 2, 2], cells = L.flatMap((n, y) => row(y, 9 - n, 9 + n)).filter(([x, y]) => Math.abs(x - 9) > [2, 2, 1][y] || y > 2), box = (a, b, c, d) => cells.filter(([x, y]) => x >= a && x <= b && y >= c && y <= d);
@@ -105,7 +105,7 @@
   }
   /* rocks block the way until somebody breaks them (JP's map, 26.12.2026): [x, y, life]. One corner is enough, the map is the same on all four sides */
   { const M = MAPS.quad, out = new Map(); for (const [x, y] of [[6, 3], [7, 4], [3, 6], [4, 7], [6, 7], [7, 6]]) for (const X of [x, 16 - x]) for (const Y of [y, 16 - y]) out.set(X + ',' + Y, [X, Y, 30]); M.rocks = [...out.values()]; }
-  for (const k in MAPS) { const m = MAPS[k]; m.has = new Set(m.cells.map(c => c.join())); m.seats.forEach(s => { s.has = new Set(s.base.map(c => c.join())); /* the three rearmost rows of a base, around the bell: enemy spells cannot reach them */ const [bx, by] = s.bell; s.safe = new Set(s.base.filter(([x, y]) => k === 'quad' ? (bx < 8 ? x < 3 : x > 13) && (by < 8 ? y < 3 : y > 13) : k === 'tri' ? Math.max(Math.abs(x - bx), Math.abs(y - by)) < 2 : k === 'team' ? (bx < 8 ? x < 3 : x > 13) : x > 6).map(c => c.join())); }); }
+  for (const k in MAPS) { const m = MAPS[k]; m.has = new Set(m.cells.map(c => c.join())); m.seats.forEach(s => { s.has = new Set(s.base.map(c => c.join())); /* the three rearmost rows of a base, around the bell: enemy spells cannot reach them */ const [bx, by] = s.bell; s.safe = new Set(s.base.filter(([x, y]) => k === 'quad' ? (bx < 8 ? x < 3 : x > 13) && (by < 8 ? y < 3 : y > 13) : k === 'tri' ? Math.max(Math.abs(x - bx), Math.abs(y - by)) < 2 : k === 'team' ? (bx < 8 ? x < 3 : x > 15) : x > 6).map(c => c.join())); }); }
   const DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]], dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
   /* a long dragon fills several fields: x, y is its head, body the fields behind it */
   const cells = u => u.body ? [[u.x, u.y]].concat(u.body) : [[u.x, u.y]], on = (u, x, y) => u.x === x && u.y === y || !!u.body && u.body.some(c => c[0] === x && c[1] === y), spot = (f, t) => cells(t).sort((p, q) => Math.hypot(p[0] - f.x, p[1] - f.y) - Math.hypot(q[0] - f.x, q[1] - f.y))[0];
