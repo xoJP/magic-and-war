@@ -26,7 +26,7 @@
   }
 
   /* the weights of its judgement; found by letting many versions play against each other */
-  const BASE = { ess: .65, inc: .7, foeInc: .55, wall: .22, march: .45, press: .25, fear: 1, hit: .84, well: 3.2, guard: .42, bell: 45, min: .12, lost: .9, race: 95, risk: .8, alarm: 2 };
+  const BASE = { ess: .65, inc: .7, foeInc: .55, wall: .22, march: .45, press: .25, fear: 1, hit: .84, well: 3.2, guard: .42, bell: 45, min: .12, lost: .9, race: 95, risk: .8, alarm: 2, keepW: 1.2, holdG: 0 };
   let Q = BASE; // the weights in use; value() sets them each time
 
   /* ---- what a troop is worth, from what it can do right now ---- */
@@ -93,6 +93,9 @@
     const goer = (u, D) => { const q = card(u), d = B.power(b, u); return !d || u.k === 'wall' || q.boom ? 0 : isB(u) ? 0 : [Math.max(0, Math.ceil((D(u.x, u.y) - B.reach(b, u)) / Math.max(1, u.move || q.move || 1) - .05)) + (u.stun ? 1 : 0), d]; };
     const aim = bad.find(u => u.k === 'bell' && u.o === c.focus); if (aim) v += Q.race / (.6 + clock(aim.hp, mine.map(u => goer(u, card(u).fly ? c.F : c.G)).filter(Boolean)));
     const T = clock(bellMe.hp, bad.filter(u => u.k !== 'bell').map(u => goer(u, card(u).fly ? (x, y) => far({ x, y }, bellMe) : c.H)).filter(Boolean)); v -= Q.race * Q.risk / (.6 + T); const home2 = 1 + Q.alarm / (1 + T);
+    // essence fields it holds: walls on the side the enemy comes from, and troops that stay near when somebody wants the field
+    const held = [], raid = []; for (const w of c.wells) { const p = { x: w[0], y: w[1] }, h = mine.find(t => t.k !== 'wall' && B.on(t, w[0], w[1])); if (!h) continue; let e = null, m = 6; for (const q of hunters) if (!isB(q.u) && far(q.u, p) < m) { m = far(q.u, p); e = q; } if (!e) continue; held.push(w); if (m <= 4) raid.push(e.u);
+      if (!e.q.fly) { const l = []; for (const t of mine) if ((t.k === 'wall' || t.wall) && far(t, p) === 1 && Math.hypot(t.x - e.u.x, t.y - e.u.y) < Math.hypot(p.x - e.u.x, p.y - e.u.y)) l.push(Math.min(1.6, .5 + t.hp / 60)); l.sort((x, y) => y - x).slice(0, 3).forEach((x, i) => { v += Q.keepW * x * w[2] * (1 - i * .25) * (h.k === 'digger' ? 1.25 : 1) * Math.min(1, later / 3); }); } }
     // where the own troops are
     const home = Math.min(30, c.G0); let front = null; for (const u of mine) if (!isB(u) && B.power(b, u) >= 10 && (!front || c.G(u.x, u.y) < c.G(front.x, front.y))) front = u;
     { // free essence fields draw the nearest troop
@@ -103,7 +106,7 @@
       if (u.book && u.k !== 'anchoron' && c.rite && c.mid) { v += 6 - Math.min(12, far(u, { x: c.mid[0], y: c.mid[1] })) * .7; continue; }
       if (q.heal || u.left && !pw || u.k === 'waxking') { if (front) v += 1 - Math.min(10, Math.abs(far(u, front) - (q.heal ? 2 : 1))) * .3; continue; }
       const G = Math.min(30, q.fly ? c.F(u.x, u.y) : c.G(u.x, u.y)), k = Math.min(1.7, .55 + pw / 24) * Q.march * (1 + push); let s = (home - G) * k;
-      if (danger.length && !q.siege) { let m = 99; for (const h of danger) m = Math.min(m, far(u, h.u)); if (m < 9) s = Math.max(s, (8 - m) * Q.guard * home2 * Math.min(1.5, .6 + pw / 25)); } v += s;
+      if (danger.length && !q.siege) { let m = 99; for (const h of danger) m = Math.min(m, far(u, h.u)); if (m < 9) s = Math.max(s, (8 - m) * Q.guard * home2 * Math.min(1.5, .6 + pw / 25)); } if (raid.length && !q.siege) { let m = 99; for (const e of raid) m = Math.min(m, far(u, e)); if (m < 6) s += (6 - m) * Q.holdG * Math.min(1.5, .6 + pw / 25); } v += s;
     }
     // hits that are still possible this turn
     if (b.turn === seat && B.actsLeft(b) >= 0) {
@@ -141,6 +144,9 @@
     });
     // walls where somebody comes near, gates where the own troops stand in front of their own wall
     const soon = men.filter(u => far(u, c.own) <= 8 && B.power(b, u) > 0); if (E >= 1 && soon.length) { for (const a of pick(B.placeable(b, seat, 'wall'), [5, a => toBad(a) + far(c.own, xy(a)) * .6], [2, a => far(c.own, xy(a))])) for (const lv of [1, 2, 3]) if (B.wallCost(0, lv) <= Math.min(E, 4)) add(2, { a: 'wall', x: a[0], y: a[1], lv }); for (const u of mine) if ((u.tier || u.wall) && (u.tier || u.wall) < 4 && WALLS[(u.tier || u.wall) + 1].cost <= E && toBad([u.x, u.y]) <= 3) add(2, { a: 'up', id: u.id }); }
+    for (const w of c.wells) { const p = xy(w); if (!mine.some(t => t.k !== 'wall' && B.on(t, w[0], w[1]))) continue; const e = men.filter(u => !card(u).fly && B.power(b, u) > 0 && far(u, p) <= 5).sort((x, y) => far(x, p) - far(y, p))[0]; if (!e) continue; const len = a => Math.hypot(a.x - e.x, a.y - e.y);
+      if (E >= 1) for (const a of B.placeable(b, seat, 'wall').filter(a => far(xy(a), p) === 1 && len(xy(a)) < len(p)).sort((x, y) => len(xy(x)) - len(xy(y))).slice(0, 3)) for (const lv of [1, 2]) if (B.wallCost(0, lv) <= E) add(2, { a: 'wall', x: a[0], y: a[1], lv });
+      for (const u of mine) if ((u.tier || u.wall) && (u.tier || u.wall) < 4 && far(u, p) === 1 && far(u, e) <= 2 && WALLS[(u.tier || u.wall) + 1].cost <= E) add(2, { a: 'up', id: u.id }); }
     if (E >= RULES.gate) for (const u of mine) if ((u.k === 'wall' || u.wall) && !u.gate && mine.some(t => !isB(t) && !card(t).fly && B.power(b, t) > 0 && far(t, u) <= 1)) add(1, { a: 'gate', id: u.id });
     return out.sort((p, q) => q[0] - p[0]).map(p => p[1]);
   }
