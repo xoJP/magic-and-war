@@ -36,7 +36,7 @@
     catapult: T('Catapult', 4, 45, 20, { range: 4, siege: true }),
     tesla: B('Tesla Tower', 4, 35, 5, { range: 2, all: true, text: 'Hits every enemy in range and shocks one of them: it cannot do anything for a turn.' }),
     bowtower: B('Archer Tower', 4, 30, 5, { range: 3 }),
-    firetower: B('Inferno Tower', 4, 30, 10, { fire: true, range: 2 }),
+    firetower: B('Inferno Tower', 4, 30, 15, { fire: true, range: 2 }),
     heal: Z('Healing', 4, { w: 2, h: 2, text: 'Heals your troops in a 2x2 area by 20.' }),
     bolt: Z('Lightning', 4, { w: 1, h: 1, text: '50 damage to one field.' }),
     waxdragon: T('Wax Dragon', 4, 15, 10, { fire: true, range: 2, fly: true, air: true, wax: 1 }),
