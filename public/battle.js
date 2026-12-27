@@ -72,7 +72,7 @@
   const WALLS = [null, { hp: 30, cost: 1, dmg: 0, range: 0 }, { hp: 60, cost: 1, dmg: 5, range: 1 }, { hp: 90, cost: 2, dmg: 10, range: 1 }, { hp: 120, cost: 3, dmg: 10, range: 2 }];
   const wallCost = (from, to) => { let c = 0; for (let i = from + 1; i <= to; i++) c += WALLS[i].cost; return c; };
   const BUFFS = { dmg5: { name: '+5 damage', dmg: 5, hp: 0 }, hp10: { name: '+10 life', dmg: 0, hp: 10 }, dmg10: { name: '+10 damage', dmg: 10, hp: 0 }, both5: { name: '+5 damage, +5 life', dmg: 5, hp: 5 } };
-  const DECK = ['book', 'black', 'banner', 'poacher', 'catapult', 'dragon', 'powder', 'digger'];
+  const DECK = ['digger', 'black', 'banner', 'poacher', 'catapult', 'dragon', 'powder', 'book'];
   const STARTER = ['digger', 'waxsoldier', 'archer', 'wolf', 'knight', 'mage', 'catapult', 'dragon'];
   const row = (y, a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, y]);
   /* how far each player may build, per row: troops reach one field further than walls (JP's sketch, 26.12.2026) */
@@ -107,7 +107,7 @@
     const M = MAPS[map], b = { map, teams, order: teams ? [0, 2, 1, 3] : players.map((_, i) => i), theme: rnd() * 4 | 0, n: 0, id: 0, round: 1, turn: 0, acts: 0, moved: {}, struck: {}, last: null, winner: null, units: [], events: [], players: [] };
     players.forEach((p, i) => {
       if (!p) { b.players.push({ name: '', crest: 'eye', essence: 0, shop: false, hand: [], queue: [], out: true, empty: true }); return; }
-      const d = (okDeck(p.deck) ? p.deck : STARTER).slice(); for (let j = d.length - 1; j > 0; j--) { const k = rnd() * (j + 1) | 0;[d[j], d[k]] = [d[k], d[j]]; }
+      const d = (okDeck(p.deck) ? p.deck : STARTER).slice(); for (let j = d.length - 1; j > 1; j--) { const k = 1 + rnd() * j | 0;[d[j], d[k]] = [d[k], d[j]]; } // the first card of a deck is its start card: always in the first hand, the rest is shuffled
       b.players.push({ name: p.name, crest: p.crest, essence: RULES.start, shop: false, hand: d.slice(0, RULES.hand), queue: d.slice(RULES.hand) });
       const s = M.seats[i]; b.units.push({ id: ++b.id, k: 'bell', o: i, x: s.bell[0], y: s.bell[1], hp: RULES.bell, max: RULES.bell, dmg: 0, range: 0 });
       s.walls.forEach(w => wall(b, i, w[0], w[1]));
