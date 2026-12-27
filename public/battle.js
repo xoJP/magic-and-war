@@ -31,7 +31,7 @@
     harpoon: T('Harpooner', 4, 20, 10, { range: 3, air: true, hook: true, text: 'Pull: drags a troop to him. Jump: drags himself to a wall, rock, building or troop.' }),
     olddragon: T('Old Dragon', 4, 90, 0, { text: 'Too old to fight, but very hard to get past.' }),
     catapult: T('Catapult', 4, 45, 20, { range: 4, siege: true }),
-    tesla: B('Tesla Tower', 4, 35, 5, { range: 2, all: true, text: 'Hits every enemy in range and freezes one of them for a turn.' }),
+    tesla: B('Tesla Tower', 4, 35, 5, { range: 2, all: true, text: 'Hits every enemy in range and shocks one of them: it cannot do anything for a turn.' }),
     bowtower: B('Archer Tower', 4, 30, 10, { range: 3 }),
     firetower: B('Inferno Tower', 4, 30, 20, { fire: true, range: 2 }),
     heal: Z('Healing', 4, { w: 2, h: 2, text: 'Heals your troops in a 2x2 area by 20.' }),
@@ -70,6 +70,8 @@
   };
   for (const k in CARDS) { delete CARDS[k].beast; delete CARDS[k].noBook; } for (const g in GROUPS) for (const k of GROUPS[g].split(' ')) CARDS[k][g] = true;
   const WALLS = [null, { hp: 30, cost: 1, dmg: 0, range: 0 }, { hp: 60, cost: 1, dmg: 5, range: 1 }, { hp: 90, cost: 2, dmg: 10, range: 1 }, { hp: 120, cost: 3, dmg: 10, range: 2 }];
+  /* a tower needs most of the wall for itself: only a third of the wall's life is left below it, and nobody stands guard there */
+  const under = hp => Math.ceil(hp / 3);
   const wallCost = (from, to) => { let c = 0; for (let i = from + 1; i <= to; i++) c += WALLS[i].cost; return c; };
   const BUFFS = { dmg5: { name: '+5 damage', dmg: 5, hp: 0 }, hp10: { name: '+10 life', dmg: 0, hp: 10 }, dmg10: { name: '+10 damage', dmg: 10, hp: 0 }, both5: { name: '+5 damage, +5 life', dmg: 5, hp: 5 } };
   const DECK = ['digger', 'black', 'banner', 'poacher', 'catapult', 'dragon', 'powder', 'book'];
@@ -238,16 +240,16 @@
       if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : k === 'egg' && b.units.some(u => u.k === 'egg' && u.o === seat) ? 'You already have an egg on the map.' : c.out ? 'The egg only fits outside of the bases, and not on essence fields.' : c.well ? 'The Essence Factory only fits on an essence field outside of the bases, where one of your troops stands.' : 'That is outside your troop zone.';
       const push = c.kind === 'building' && (v => v && !isB(v) && v)(at(b, x, y)); if (push && !asides(b, x, y).some(q => q[0] === m.px && q[1] === m.py)) return 'Choose where your troop steps aside to.';
       P.essence -= c.cost; if (slot) P.kept = null; else P.hand[m.i | 0] = P.queue.shift(); P.queue.push(k); ev(b, 'card', { o: seat, k });
-      if (c.kind === 'spell') cast(b, seat, k, x, y, !!m.rot); else if (c.rite) rise(b, seat, at(b, x, y)); else { if (push) { push.x = m.px; push.y = m.py; ev(b, 'move', { id: push.id, path: [[x, y], [push.x, push.y]] }); } const w = at(b, x, y); if (w) b.units.splice(b.units.indexOf(w), 1); const n = spawn(b, seat, k, x, y); if (w) { if (w.gate) n.gate = true; if (w.dear) n.dear = true; n.wall = w.tier; n.hp += w.hp; n.max += w.max; } } return null;
+      if (c.kind === 'spell') cast(b, seat, k, x, y, !!m.rot); else if (c.rite) rise(b, seat, at(b, x, y)); else { if (push) { push.x = m.px; push.y = m.py; ev(b, 'move', { id: push.id, path: [[x, y], [push.x, push.y]] }); } const w = at(b, x, y); if (w) b.units.splice(b.units.indexOf(w), 1); const n = spawn(b, seat, k, x, y); if (w) { if (w.gate) n.gate = true; if (w.dear) n.dear = true; n.wall = w.tier; n.hp += under(w.hp); n.max += under(w.max); } } return null;
     }
     if (!u || u.o !== seat) return 'Pick one of your own troops.';
     if (m.a === 'up') { // one level, or straight to level lv; a tower on a wall raises the wall below it
       const now = u.k === 'wall' ? u.tier : u.wall; if (!now) return 'Pick a wall.'; const to = m.lv ? Math.min(4, m.lv | 0) : now + 1; if (now > 3 || to <= now) return now > 3 ? 'This wall is at its best.' : 'This wall is already that strong.';
-      const cost = raise(u, to), more = WALLS[to].hp - WALLS[now].hp; if (P.essence < cost) return 'Not enough essence.'; P.essence -= cost;
+      const cost = raise(u, to), more = under(WALLS[to].hp) - under(WALLS[now].hp); if (P.essence < cost) return 'Not enough essence.'; P.essence -= cost;
       if (u.wall) { u.wall = to; u.hp += more; u.max += more; } else { u.tier = to; u.hp += WALLS[to].hp - u.max; u.max = WALLS[to].hp; u.dmg = WALLS[to].dmg; u.range = WALLS[to].range; } ev(b, 'up', { id: u.id, x: u.x, y: u.y }); return null;
     }
     if (m.a === 'gate') { if (u.k !== 'wall' && !u.wall) return 'Only a wall can become a gate.'; if (u.gate) return 'This is a gate already.'; if (P.essence < RULES.gate) return 'Not enough essence.'; P.essence -= RULES.gate; u.gate = true; ev(b, 'up', { id: u.id, x: u.x, y: u.y }); return null; }
-    if (m.a === 'hatch') { if (u.k !== 'egg') return 'Only an egg can hatch.'; if (u.stun) return 'It is frozen.'; const n = u.age - 1; u.k = 'ancient'; u.len = 1 + n; u.body = []; u.dmg = 5 + 5 * n; u.range = 2; delete u.age; ev(b, 'hatch', { id: u.id, x: u.x, y: u.y }); return null; }
+    if (m.a === 'hatch') { if (u.k !== 'egg') return 'Only an egg can hatch.'; if (u.stun) return u.shock ? 'It is shocked.' : 'It is frozen.'; const n = u.age - 1; u.k = 'ancient'; u.len = 1 + n; u.body = []; u.dmg = 5 + 5 * n; u.range = 2; delete u.age; ev(b, 'hatch', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'raze') { if (u.k !== 'wall') return 'Only walls can be torn down.'; b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'buff') { const f = Object.hasOwn(BUFFS, m.kind) && BUFFS[m.kind]; if (!f || !(coach(u).buffs || []).includes(m.kind) || !buffable(b, u, m.kind).includes(t)) return boosts(u).includes(m.kind) ? 'That troop is out of reach or has this boost already.' : 'This boost is already given.'; u.left--; u.gave = (u.gave || []).concat(m.kind); t.got = (t.got || []).concat(mark(u, m.kind)); t.up = (t.up || []).concat(m.kind); t.dmg += f.dmg; t.hp += f.hp; t.max += f.hp; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
     if (m.a === 'ride') { if (!(u.id in b.moved) && actsLeft(b) < 1) return 'Your 3 actions are used.'; if (!ridable(b, u).includes(t)) return 'No beast next to the Poacher.'; t.rider = true; t.left = u.left; if (u.gave) t.gave = u.gave.slice(); if (u.got) t.got = (t.got || []).concat(u.got); if (u.up) t.up = (t.up || []).concat(u.up); t.hp += u.hp; t.max += u.max; t.dmg += u.dmg; b.units.splice(b.units.indexOf(u), 1); spent(b, b.moved, u, 0); b.moved[t.id] = 99; b.last = t.id; ev(b, 'move', { id: u.id, path: [[u.x, u.y], [t.x, t.y]] }); ev(b, 'join', { id: u.id, to: t.id, x: t.x, y: t.y, d: u.hp, ride: true }); return null; }
@@ -262,7 +264,7 @@
       if (isB(u)) { fire(b, u, [t].concat(c.all ? l.filter(v => v !== t && v.k !== 'rock') : [])); return null; }
       if (c.fire) { const F = line(b, u, t), e = F[F.length - 1][1], d = power(b, u); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, d, u, z)); return null; }
       const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1], heal: !!c.heal }); if (c.heal) { mend(b, t, c.heal); return null; }
-      const d = power(b, u); if (u.k === 'ram') u.hits++; if (!hurt(b, t, d, u, z) && c.stun && !isB(t) && !card(t).noFreeze) { t.stun = true; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
+      const d = power(b, u); if (u.k === 'ram') u.hits++; if (!hurt(b, t, d, u, z) && c.stun && !isB(t) && !card(t).noFreeze) { t.stun = true; delete t.shock; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
     }
     return 'Unknown move.';
   }
@@ -284,7 +286,7 @@
      Towers do that only once between two essence rounds; every other shot is an attack their owner makes instead of moving a troop */
   const inReach = (b, w, t) => t.k !== 'rock' && canHit(b, w, t) && near(b, w, t, reach(b, w)), tired = w => w.k === 'wall' ? w.shot : w.auto, tire = w => { if (w.k === 'wall') w.shot = true; else w.auto = true; };
   function fire(b, w, l) {
-    const c = card(w); if (c.fire) { const F = line(b, w, l[0]), e = F[F.length - 1][1]; ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, power(b, w), null, z)); return; } let froze = !c.all; for (const t of c.all ? l : [l[0]]) { if (!b.units.includes(t)) continue; const z = spot(w, t); ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: z[0], ty: z[1] }); const by = c.splash ? b.units.filter(v => v !== t && v.k !== 'rock' && foes(b, v.o, w.o) && cells(v).some(q => Math.max(Math.abs(q[0] - z[0]), Math.abs(q[1] - z[1])) <= 1)) : []; const dead = hurt(b, t, power(b, w), null, z); if (!dead && !froze && !isB(t) && !card(t).noFreeze) { froze = true; t.stun = b.turn === t.o ? 2 : 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } by.forEach(v => b.units.includes(v) && hurt(b, v, c.splash, null)); }
+    const c = card(w); if (c.fire) { const F = line(b, w, l[0]), e = F[F.length - 1][1]; ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, power(b, w), null, z)); return; } let froze = !c.all; for (const t of c.all ? l : [l[0]]) { if (!b.units.includes(t)) continue; const z = spot(w, t); ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: z[0], ty: z[1] }); const by = c.splash ? b.units.filter(v => v !== t && v.k !== 'rock' && foes(b, v.o, w.o) && cells(v).some(q => Math.max(Math.abs(q[0] - z[0]), Math.abs(q[1] - z[1])) <= 1)) : []; const dead = hurt(b, t, power(b, w), null, z); if (!dead && !froze && !isB(t) && !card(t).noFreeze) { froze = true; t.stun = b.turn === t.o ? 2 : 1; t.shock = true; ev(b, 'stun', { id: t.id, x: t.x, y: t.y, shock: true }); } by.forEach(v => b.units.includes(v) && hurt(b, v, c.splash, null)); }
   }
   /* fire does not stop at the first one: every enemy on the straight line through the target burns too, as far as the fire reaches */
   const line = (b, u, t) => { const z = spot(u, cells(t).length > 1 ? { x: t.x, y: t.y, body: null, ...(q => q.length ? { x: q[0][0], y: q[0][1], body: q.slice(1) } : {})(cells(t).filter(c => near(b, u, { x: c[0], y: c[1] }, reach(b, u), card(u).fly))) } : t), L = Math.hypot(z[0] - u.x, z[1] - u.y) || 1, X = (z[0] - u.x) / L, Y = (z[1] - u.y) / L, dep = c => (c[0] - u.x) * X + (c[1] - u.y) * Y, on = v => cells(v).filter(c => dep(c) > .3 && Math.abs((c[0] - u.x) * Y - (c[1] - u.y) * X) < .4 && near(b, u, { x: c[0], y: c[1] }, reach(b, u), card(u).fly)).sort((p, q) => dep(p) - dep(q))[0]; return [[t, z]].concat(b.units.filter(v => v !== t && v.k !== 'rock' && canHit(b, u, v)).map(v => [v, on(v)]).filter(p => p[1])).sort((p, q) => dep(p[1]) - dep(q[1])); };
@@ -298,7 +300,7 @@
       if (b.winner != null) return;
       const wall = u.k === 'wall'; if (wall && u.shot) { delete u.shot; continue; } if (u.stun || tired(u) || !b.units.includes(u)) continue; const l = b.units.filter(t => (wall || !isB(t)) && inReach(b, u, t)).sort((p, q) => isB(p) - isB(q) || p.hp - q.hp); if (l.length) { if (!wall) tire(u); fire(b, u, l); }
     }
-    b.units.forEach(u => { if (u.o === o) { if (u.stun > 1) u.stun = 1; else delete u.stun; } }); if (b.winner != null) return;
+    b.units.forEach(u => { if (u.o === o) { if (u.stun > 1) u.stun = 1; else { delete u.stun; delete u.shock; } } }); if (b.winner != null) return;
     let next = false; { const i = b.order.indexOf(o), n = b.order.length; let k = 1; while (k < n && b.players[b.order[(i + k) % n]].out) k++; if (i + k >= n) { b.round++; next = true; } b.turn = b.order[(i + k) % n]; } b.acts = 0; b.moved = {}; b.struck = {}; b.last = null; const s = b.turn;
     if (b.round > RULES.rounds && !b.clocked) { const H = {}; b.units.forEach(u => { if (u.k === 'bell') H[side(b, u.o)] = (H[side(b, u.o)] || 0) + u.hp; }); const l = Object.entries(H).sort((p, q) => q[1] - p[1]); b.winner = l.length > 1 && l[0][1] === l[1][1] ? -1 : +l[0][0]; ev(b, 'win', { o: b.winner }); return; }
     if (next && (b.round - 1) % RULES.every === 0) { b.units.forEach(u => { delete u.auto; if (u.k === 'egg' && u.age < 7) { u.age++; u.hp += 30; u.max += 30; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l }); }
@@ -314,6 +316,6 @@
   const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
+  const api = { under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);

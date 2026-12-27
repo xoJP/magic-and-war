@@ -79,6 +79,19 @@ const FX = (() => {
 
   /* after-effects that stay on a figure for a moment: x,y = feet */
   const HOLD = { burn: 1500, frost: 900, shock: 700, doom: 1000 };
+  /* frozen: ice has grown up around the feet and over the body, cold air drifts away. x, y the feet, s the size of the figure */
+  function frozen(c, x, y, s, t, id) {
+    g = c; g.save(); glow(x, y - s * .35, s * .55, '150,215,255', .55); const ice = (dx, h, w, l, a) => { const X = x + dx * s, Y = y + s * .05, H = h * s, B = w * s, T = X + l * s; g.globalAlpha = a; const p = (f, ...q) => { g.fillStyle = f; g.beginPath(); for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.closePath(); g.fill(); }; g.lineJoin = 'round'; g.strokeStyle = '#0f4468'; g.lineWidth = s * .035; g.beginPath(); for (const [a1, b1] of [[X - B, Y], [X - B * .8 + l * s * .5, Y - H * .6], [T, Y - H], [X + B * .85 + l * s * .5, Y - H * .55], [X + B, Y]]) g.lineTo(a1, b1); g.closePath(); g.stroke(); p('#6fc0ea', X - B, Y, X - B * .8 + l * s * .5, Y - H * .6, T, Y - H, X + B * .85 + l * s * .5, Y - H * .55, X + B, Y); p('#2f86bc', X - B, Y, X - B * .8 + l * s * .5, Y - H * .6, T, Y - H, X - B * .1, Y); p('#f2fcff', X + B * .2, Y, T, Y - H, X + B * .6 + l * s * .5, Y - H * .54, X + B * .6, Y); };
+    ice(-.3, .62, .1, -.05, .72); ice(.31, .56, .1, .06, .72); ice(-.13, .4, .1, -.02, .82); ice(.12, .46, .1, .03, .82); ice(-.39, .3, .075, -.05, .95); ice(-.22, .24, .08, -.01, .95); ice(-.02, .22, .085, 0, .95); ice(.2, .25, .08, .01, .95); ice(.4, .27, .075, .05, .95);
+    for (let i = 0; i < 6; i++) { const k = (t / 2600 + i / 6) % 1; dot(x + (-.4 + (i * .37 % 1) * .8) * s + Math.sin(k * 6 + i) * s * .04, y - k * s * .9, s * .02, '#ffffff', Math.sin(k * Math.PI)); } g.restore();
+  }
+  /* shocked: lightning runs over the body and jumps to the ground, new every moment */
+  function shocked(c, x, y, s, t, id) {
+    g = c; g.save(); const n = Math.floor(t / 85) + id * 7, on = .75 + .25 * rnd(n, 9); glow(x, y - s * .38, s * .6, '110,170,255', .5 * on); glow(x, y - s * .38, s * .32, '255,240,150', .35 * on); g.lineCap = g.lineJoin = 'round';
+    const arc = (x0, y0, x1, y1, i, w) => { const p = [[x0, y0]], m = 6; for (let q = 1; q < m; q++) { const k = q / m; p.push([mix(x0, x1, k) + (rnd(n + i, q) - .5) * .26, mix(y0, y1, k) + (rnd(n + i, q + 20) - .5) * .2]); } p.push([x1, y1]); for (const [col, W] of [['#1c3f9e', w * 2.6], ['#5fb4ff', w * 1.7], ['#fffbe0', w * .75]]) { g.strokeStyle = col; g.lineWidth = W * s; g.beginPath(); for (const [a, b] of p) g.lineTo(x + a * s, y + b * s); g.stroke(); } };
+    arc(-.34, -.62, .3, -.5, 1, .026); arc(.32, -.4, -.3, -.22, 2, .026); arc(-.1, -.82, .08, -.1, 3, .022); arc(rnd(n, 4) < .5 ? -.3 : .3, -.3, rnd(n, 5) < .5 ? -.46 : .46, .06, 4, .024); if (rnd(n, 6) < .6) arc(.1, -.78, .42 * (rnd(n, 7) < .5 ? -1 : 1), -.95, 5, .018);
+    for (let i = 0; i < 7; i++) { const a = rnd(n >> 1, i + 40) * TAU, r = (.3 + rnd(n, i + 50) * .3) * s; dot(x + Math.cos(a) * r, y - s * .38 + Math.sin(a) * r, s * .018, i % 2 ? '#fff6b0' : '#bfe4ff', on); } g.restore();
+  }
   function hold(c, u, x, y, s, t) {
     const a = t - u.mark.t, k = a / HOLD[u.mark.i]; if (k >= 1) { u.mark = null; return; } if (k < 0) return; g = c; g.save(); g.translate(x, y); g.scale(s, s); const e = 1 - k;
     if (u.mark.i === 'burn') { const F = FIRE[u.mark.c || 'fire']; glow(0, -.25, .55, F[4], .55 * e); for (let i = 0; i < 5; i++) { const z = Math.min(1, e * 1.6) * (.6 + rnd(i, u.id) * .5); flame(-.26 + i * .13, .02 - (i % 2) * .16, .055 * z + .012, .3 * z, F, t, i + u.id); } for (let i = 0; i < 4; i++) { const q = (t * .0011 + i / 4) % 1; puff(-.15 + i * .1 + Math.sin(q * 6 + i) * .05, -.35 - q * .5, .05 + q * .06, '#3a3230', .35 * (1 - q) * e); } }
@@ -136,7 +149,7 @@ const FX = (() => {
   }
 
   return {
-    ATK, HOLD, boom, spell, hold, serpent, serpentHead,
+    ATK, HOLD, boom, spell, hold, frozen, shocked, serpent, serpentHead,
     fly(c, f, k, t, s) { g = c; g.save(); g.scale(s, s); FLY[f.p]({ ...f, x: f.x / s, y: f.y / s, X: f.X / s, Y: f.Y / s, r: Math.atan2(f.Y - f.y, f.X - f.x), L: Math.hypot(f.X - f.x, f.Y - f.y) / s }, k, t); g.restore(); g.globalAlpha = 1; },
     hit(c, f, k, t, x, y, s) { g = c; g.save(); g.translate(x, y); g.scale(s, s); HIT[f.i](f, k, t); g.restore(); g.globalAlpha = 1; },
     chips(c, f, k, x, y, s) { g = c; g.save(); g.translate(x, y); g.scale(s, s); chips(f, k); g.restore(); g.globalAlpha = 1; },
