@@ -146,7 +146,7 @@
   }
 
   /* ---- levels ---- slip: how far off its judgement can be; care: how much it thinks about the answer of the others */
-  const SKILL = { easy: { slip: 2.6, care: .15, acts: 1, cards: 1, blind: .25, plans: 1 }, normal: { slip: .8, care: .6, acts: 3, cards: 4, blind: .12, plans: 1 }, hard: { slip: 0, care: 1, acts: 3, cards: 99, blind: 0, plans: 6, deep: 2 } };
+  const SKILL = { easy: { slip: 2.6, care: .15, acts: 1, cards: 1, blind: .25, plans: 1 }, normal: { slip: 1.3, care: .5, acts: 3, cards: 2, blind: .2, plans: 1 }, hard: { slip: 0, care: 1, acts: 3, cards: 99, blind: 0, plans: 6, deep: 2 } };
   /* one decision, bit by bit: gives a chance to pause after every idea. Result: { m: command, lead: how clear the decision was } */
   function* search(b, seat, skill, played, q, board) {
     const c = scene(b, seat), end = { m: { a: 'end' }, lead: 9 }; if (!c) return end; c.q = q; const care = board ? 0 : skill.care, base = value(b, seat, c, care), all = [];
