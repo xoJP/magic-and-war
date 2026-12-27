@@ -4,6 +4,7 @@
   const MODES = {
     duel: { name: 'Duel', duel: true, size: 2, min: 2, teams: false, text: 'One against one' },
     ffa: { name: 'Free for all', size: 4, min: 2, teams: false, text: 'Up to four, last bell standing' },
+    three: { name: 'One vs one vs one', size: 3, min: 3, teams: false, text: 'Three players, last bell standing' },
     teams: { name: 'Two against two', size: 4, min: 4, teams: true, text: 'Two teams, one bell each. You share your essence income' },
     master1: { name: 'Game Master 1v1', size: 2, min: 2, teams: false, gm: true, duel: true, text: 'A duel of two others. You host, watch and see both decks' },
     master: { name: 'Game Master', size: 4, min: 2, teams: false, gm: true, text: 'Free for all for up to four. You host, watch and see every deck' }
@@ -79,7 +80,7 @@
     fight(r) {
       clearInterval(r.timer); r.timer = null; r.phase = 'battle'; r.left = 0;
       const used = [];
-      r.war = War.make(MODES[r.mode].duel ? 'duel' : r.mode === 'teams' ? 'team' : 'quad', r.slots.map(s => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), d))(Bot.deck(Math.random, used)) } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
+      r.war = War.make(MODES[r.mode].duel ? 'duel' : r.mode === 'teams' ? 'team' : r.mode === 'three' ? 'tri' : 'quad', r.slots.map(s => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), d))(Bot.deck(Math.random, used)) } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
       if (r.map !== 'random') r.war.theme = +r.map;
       r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot, level: s.level, picked: s.picked } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.war.prize = TIMES[r.time].prize; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
     }

@@ -44,7 +44,7 @@
   function openSheet(id) {
     if (sheet) show(sheet, false); sheet = id; tabSet(id === 'deck' ? 'deck' : ''); if (!id) return; show(id, true);
     if (id === 'name') { $('nm').value = me.name; pick = me.crest; $('nameT').textContent = me.name ? 'Name and crest' : 'Choose your name'; $('nameGo').textContent = me.name ? 'Save' : 'Enter'; $('name').querySelector('[data-close]').hidden = !me.name; crests(); }
-    if (id === 'create') { $('rn').value = me.name + "'s room"; if (S && S.party && S.party.members.length > 2 && cMode === 'duel') cMode = 'teams'; creator(); }
+    if (id === 'create') { $('rn').value = me.name + "'s room"; if (S && S.party && S.party.members.length > 2 && cMode === 'duel') cMode = S.party.members.length === 3 ? 'three' : 'teams'; creator(); }
     if (id === 'solo') { picker('sTime', cTime); levels(); maps('sMap', cMap); } if (id === 'side') $('sideFind').value = ''; if (id === 'deck') { draft = unfinished() || me.deck.slice(); swap = null; look = innerWidth > innerHeight ? draft[0] : null; tab = 'all'; deck(); $('all').scrollTop = 0; }
     if (S) draw(); if (matchMedia('(hover:hover)').matches) { const i = $(id).querySelector('input'); if (i) i.focus(); }
   }
