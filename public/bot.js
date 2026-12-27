@@ -16,6 +16,10 @@
     siege: { core: ['digger', 'ram', 'catapult', 'knight'], more: ['minigolem', 'mountain', 'miner', 'banner', 'archer', 'crossbow', 'healer', 'golem', 'quake', 'repair'] },
     sky: { core: ['digger', 'dragon', 'waxdragon', 'bat'], more: ['mage', 'banner', 'crossbow', 'miner', 'shield', 'bandit', 'ram', 'black'] },
     wizards: { core: ['digger', 'mage', 'icemage', 'inferno', 'bolt'], more: ['shield', 'olddragon', 'factory', 'miner', 'knight', 'heal', 'tornado', 'giant'] },
+    graves: { core: ['digger', 'necro', 'waxsoldier', 'bandit'], more: ['bat', 'wolf', 'archer', 'waxgiant', 'shield', 'knight', 'crossbow', 'miner', 'mage', 'powder', 'waxarmy'] },
+    towers: { core: ['digger', 'builder', 'bowtower', 'firetower'], more: ['tesla', 'sin', 'shield', 'repair', 'crossbow', 'miner', 'bandit', 'archer', 'olddragon', 'catapult', 'factory'] },
+    pack: { core: ['digger', 'alpha', 'wolf', 'bat', 'bear'], more: ['poacher', 'archer', 'miner', 'crossbow', 'bandit', 'shield', 'healer'] },
+    spells: { core: ['digger', 'archmage', 'bolt', 'quake', 'tornado'], more: ['shield', 'archer', 'bandit', 'knight', 'miner', 'waxgiant', 'crossbow'] },
     army: { core: ['digger', 'knight', 'archer', 'banner'], more: ['bandit', 'shield', 'healer', 'giant', 'black', 'crossbow', 'miner', 'ram', 'harpoon', 'bear'] }
   };
   const fine = d => { const c = d.map(k => CARDS[k]), cost = c.reduce((s, v) => s + v.cost, 0) / 8, sp = c.filter(v => v.kind === 'spell').length; return cost <= (d.includes('anchoron') ? 5.4 : 4.5) && c.filter(v => v.cost <= 3).length >= 3 && sp !== 1 + (d.includes('book') && d.includes('anchoron') ? 9 : 0) && sp <= 3 && c.filter(v => v.dmg && !v.siege && v.kind !== 'spell').length >= 3 && c.some(v => v.air && v.dmg) && c.some(v => v.siege || v.dmg >= 20); };
@@ -41,7 +45,7 @@
     if (u.k === 'egg') return .25 * Math.pow(30 * u.age, .6) * r + .72 * u.age * (.5 + .5 * r) + 1.5 + (u.age < 7 ? 1.1 : -1.4);
     const pw = B.power(b, u), rng = B.reach(b, u), mv = u.move || c.move || 0; let a = .11 * pw * (1 + .22 * (rng - 1)) * (c.kind === 'building' ? .8 : 1 + .12 * (mv - 1)); if (c.siege) a *= .8;
     if (c.fly) a += .5; if (c.stun || c.all) a += 1; if (c.fire) a += .4; if (c.hook) a += .8; if (c.splash) a += .5; if (c.heal) a += c.fix ? .7 : 1.7; if (u.left) a += u.left * 1.05; if (c.boom) a += 1.5; if (c.slow) a -= .4; if (c.ramp) a += .8;
-    if (u.k === 'digger') a += .7; if (u.k === 'waxhut') a += 3; if (u.k === 'factory') a += .8; if (u.k === 'waxking') a += .8;
+    if (u.k === 'digger') a += .7; if (u.k === 'waxhut') a += 3; if (u.k === 'factory') a += .8; if (u.k === 'waxking') a += .8; if (u.k === 'builder') a += 2.5; if (u.k === 'archmage') a += 2; if (u.k === 'necro') a += 2.2;
     return a * (.55 + .45 * r) + body;
   }
   const bell = h => Q.bell * Math.sqrt(Math.max(0, h) / 100);
@@ -104,7 +108,7 @@
       if (isB(u)) continue; const q = card(u), pw = B.power(b, u); if (B.fieldAt(b, u.x, u.y)) { v += u.k === 'digger' ? .8 : .1; if (u.k === 'digger') continue; }
       if (u.k === 'digger') { let m = 99; for (const w of c.wells) if (!mine.some(t => t !== u && B.on(t, w[0], w[1]))) m = Math.min(m, far(u, { x: w[0], y: w[1] })); v += (5 - Math.min(m, 12)) * .6; continue; }
       if (u.book && u.k !== 'anchoron' && c.rite && c.mid) { v += 6 - Math.min(12, far(u, { x: c.mid[0], y: c.mid[1] })) * .7; continue; }
-      if (q.heal || u.left && !pw || u.k === 'waxking') { if (front) v += 1 - Math.min(10, Math.abs(far(u, front) - (q.heal ? 2 : 1))) * .3; continue; }
+      if (q.heal || u.left && !pw || u.k === 'waxking' || u.k === 'necro') { if (front) v += 1 - Math.min(10, Math.abs(far(u, front) - (q.heal ? 2 : 1))) * .3; continue; }
       const G = Math.min(30, q.fly ? c.F(u.x, u.y) : c.G(u.x, u.y)), k = Math.min(1.7, .55 + pw / 24) * Q.march * (1 + push); let s = (home - G) * k;
       if (danger.length && !q.siege) { let m = 99; for (const h of danger) m = Math.min(m, far(u, h.u)); if (m < 9) s = Math.max(s, (8 - m) * Q.guard * home2 * Math.min(1.5, .6 + pw / 25)); } if (raid.length && !q.siege) { let m = 99; for (const e of raid) m = Math.min(m, far(u, e)); if (m < 6) s += (6 - m) * Q.holdG * Math.min(1.5, .6 + pw / 25); } v += s;
     }
@@ -156,10 +160,11 @@
   /* one decision, bit by bit: gives a chance to pause after every idea. Result: { m: command, lead: how clear the decision was } */
   function* search(b, seat, skill, played, q, board) {
     const c = scene(b, seat), end = { m: { a: 'end' }, lead: 9 }; if (!c) return end; c.q = q; const care = board ? 0 : skill.care, base = value(b, seat, c, care), all = [];
+    c.yard = b.units.some(u => u.k === 'builder' && u.o === seat);
     const P = b.players[seat], extra = board ? null : wish(b, seat, c);
     for (const m of ideas(b, seat, c, board)) {
       if ((m.a === 'card' || m.a === 'wall' || m.a === 'up' || m.a === 'shop') && played >= skill.cards) continue; if ((m.a === 'hit' || m.a === 'move' || m.a === 'hook' || m.a === 'ride') && b.acts >= skill.acts && !(m.id in (m.a === 'move' ? b.moved : b.struck))) continue; if (skill.blind && Math.random() < skill.blind && m.a !== 'hit') continue;
-      let plus = 0; if (extra) { const k = m.a === 'card' ? B.held(P, m.i) : '', cost = m.a === 'card' ? CARDS[k].cost : m.a === 'wall' ? B.wallCost(0, m.lv) : m.a === 'shop' ? RULES.shop : 0; if (cost && (k !== extra.goal || extra.shop) && !(m.a === 'shop' && extra.shop) && P.essence - cost < extra.keep) continue; if (k) plus = (k === extra.goal ? .3 : 0) * cost + extra.fond(k); if (m.a === 'shop') plus = extra.shop ? 3 : c.spells > 1 ? 1 : 0; }
+      let plus = 0; if (extra) { const k = m.a === 'card' ? B.held(P, m.i) : '', cost = m.a === 'card' ? CARDS[k].cost : m.a === 'wall' ? (c.yard ? B.wallPrice(b, seat, m.x, m.y, m.lv) : B.wallCost(0, m.lv)) : m.a === 'shop' ? RULES.shop : 0; if (cost && (k !== extra.goal || extra.shop) && !(m.a === 'shop' && extra.shop) && P.essence - cost < extra.keep) continue; if (k) plus = (k === extra.goal ? .3 : 0) * cost + extra.fond(k); if (m.a === 'shop') plus = extra.shop ? 3 : c.spells > 1 ? 1 : 0; }
       const t = copy(b); if (B.act(t, seat, m)) { yield; continue; } let k = c; const goal = m.a === 'hit' && m.to != null && B.get(b, m.to); if (goal && (goal.k === 'wall' || goal.k === 'rock' || goal.wall) || !board && (m.a === 'wall' || m.a === 'gate' || m.a === 'card' && (DEFENCE.has(B.held(b.players[seat], m.i)) || CARDS[B.held(b.players[seat], m.i)].kind === 'spell'))) k = paths(t, seat, { ...c }); let v = value(t, seat, k, care) - base + plus; if (skill.slip) v += (Math.random() + Math.random() - 1) * skill.slip; all.push([v, m, plus]); yield;
     }
     all.sort((p, q) => q[0] - p[0]); const best = all[0]; if (!best || best[0] < q.min) return { ...end, lead: best ? q.min - best[0] : 9 };
