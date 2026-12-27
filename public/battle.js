@@ -51,7 +51,7 @@
     mountain: T('Mountain Giant', 6, 150, 30, { siege: true }),
     book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 25 life, 5 damage and 1 range. Works once per troop.' }),
     egg: B('Ancient Egg', 6, 30, 0, { out: true, text: 'Grows every essence round, up to 7 fields. Hatch it when you want. Only stands outside of the bases, and only while you have no other egg and no Ancient Dragon.' }),
-    necro: T('Necromancer', 6, 20, 5, { range: 2, air: true, text: 'Every troop that falls within 3 fields of him, yours or theirs, rises as a Skeleton for you.' }),
+    necro: T('Necromancer', 6, 20, 5, { range: 2, air: true, text: 'Every troop that falls within 4 fields of him, yours or theirs, rises as a Skeleton for you.' }),
     skeleton: T('Skeleton', 0, 10, 10, { token: true, text: 'Raised by a Necromancer. It does not rise twice.' }),
     builder: T('Master Builder', 5, 20, 5, { text: 'Builds anywhere: you can put walls and towers on the 8 fields around him, on the whole map. Walls cost double where you could not build them without him.' }),
     alpha: T('Pack Leader', 6, 35, 10, { move: 2, beast: 1, text: '5 more damage for every other beast you have on the map, up to 20 more.' }),
@@ -144,7 +144,7 @@
     if (t.hp > 0) return false;
     b.units.splice(b.units.indexOf(t), 1); ev(b, 'die', { id: t.id, x: t.x, y: t.y });
     if (t.k === 'waxking') tune(b, t.o);
-    if (!isB(t) && t.k !== 'skeleton' && !at(b, t.x, t.y)) { const n = b.units.filter(u => u.k === 'necro' && Math.max(Math.abs(u.x - t.x), Math.abs(u.y - t.y)) <= 3).sort((p, q) => dist(p, t) - dist(q, t))[0]; if (n && t.k !== 'colossus') spawn(b, n.o, 'skeleton', t.x, t.y); }
+    if (!isB(t) && t.k !== 'skeleton' && !at(b, t.x, t.y)) { const n = b.units.filter(u => u.k === 'necro' && Math.max(Math.abs(u.x - t.x), Math.abs(u.y - t.y)) <= 4).sort((p, q) => dist(p, t) - dist(q, t))[0]; if (n && t.k !== 'colossus') spawn(b, n.o, 'skeleton', t.x, t.y); }
     if (t.k === 'colossus') spawn(b, t.o, 'waxsoldier', t.x, t.y);
     if (t.k === 'bell') lose(b, t.o);
     if (by && by.k === 'black' && t.k !== 'rock') { const v = Math.min(Math.ceil(t.max / 2), THIRST - (by.drank || 0), by.max - by.hp); if (v > 0) { by.drank = (by.drank || 0) + v; mend(b, by, v); } }
