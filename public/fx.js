@@ -6,7 +6,7 @@ const FX = (() => {
   const A = (i, m = 'cut', o = {}) => ({ i, m, w: 320, d: 0, l: 640, ...o }), P = (p, i, o = {}) => ({ p, i, m: 'recoil', w: 300, d: 260, l: 720, o: [.2, .2], ...o });
   const ATK = {
     waxsoldier: A('stab', 'stab', { c: 'fire' }), waxarmy: A('stabs', 'stab', { c: 'fire' }), waxgiant: A('slash', 'cut', { c: 'fire' }), waxking: A('slash', 'cut', { c: 'fire' }), colossus: A('slam', 'slam', { c: 'fire', w: 400, l: 760 }),
-    bat: A('bite', 'stab'), wolf: A('claw', 'pounce'), bear: A('claw', 'pounce', { big: 1 }), bandit: A('bash'), shield: A('bash', 'stab'), knight: A('slash'), black: A('slash', 'cut', { c: 'dark', big: 1 }), digger: A('bash'), poacher: A('stab', 'stab'), skeleton: A('slash'), builder: A('bash'), alpha: A('claw', 'pounce', { big: 1 }), banner: A('bash'),
+    bat: A('bite', 'stab'), wolf: A('claw', 'pounce'), bear: A('claw', 'pounce', { big: 1 }), bandit: A('bash'), shield: A('bash', 'stab'), knight: A('slash'), black: A('slash', 'cut', { c: 'violet', big: 1 }), digger: A('bash'), poacher: A('stab', 'stab'), skeleton: A('slash'), builder: A('bash'), alpha: A('claw', 'pounce', { big: 1 }), banner: A('bash'),
     miner: A('spark'), ram: A('ram', 'ram', { w: 380, l: 760 }), minigolem: A('slam', 'slam'), mountain: A('slam', 'slam', { big: 1, w: 420, l: 820 }), golem: A('slam', 'slam', { big: 1, w: 420, l: 820 }), olddragon: A('bash'),
     archer: P('arrow', 'pierce'), longbow: P('arrow', 'pierce', { d: 330, w: 360, l: 760 }), crossbow: P('quarrel', 'pierce', { d: 170, big: 1 }), wall: P('arrow', 'pierce', { o: [0, .55] }), bowtower: P('volley', 'pierce', { o: [0, .5], d: 380 }),
     harpoon: P('harpoon', 'pierce', { d: 260, big: 1 }), catapult: P('rock', 'crash', { d: 620, w: 380, l: 850, o: [-.1, .5] }), giant: P('rock', 'crash', { d: 560, w: 280, l: 800, o: [.1, .6] }),
@@ -14,7 +14,7 @@ const FX = (() => {
     dragon: P('breath', 'burn', { d: 520, l: 1000, w: 300, o: [.46, .08], c: 'fire' }), waxdragon: P('breath', 'burn', { d: 480, l: 950, o: [.44, .1], c: 'wax' }), ancient: P('breath', 'burn', { d: 640, l: 1100, w: 320, o: [0, .02], c: 'blue', big: 1 }), anchoron: P('breath', 'burn', { d: 560, l: 1000, o: [.2, .4], c: 'dark', big: 1 }),
     firetower: P('breath', 'burn', { d: 480, w: 180, o: [0, .45], c: 'fire' }), tesla: P('zap', 'shock', { d: 240, w: 150, o: [0, .62] }), sin: P('beam', 'doom', { d: 460, w: 240, o: [0, .72] })
   };
-  const FIRE = { fire: ['#fff3b8', '#ffc23f', '#ff7a1c', '#c62f12', '255,140,50'], wax: ['#fffbe0', '#ffe07a', '#ffae3a', '#d9762a', '255,190,90'], teal: ['#f0fffb', '#9af5e4', '#2fc4b4', '#0e6f78', '90,240,220'], blue: ['#f6fcff', '#a6e0ff', '#349dff', '#1a3cb0', '90,170,255'], dark: ['#ffe0d0', '#ff6a4c', '#b3122c', '#3a0a22', '230,40,50'] };
+  const FIRE = { violet: ['#fbf4ff', '#d6a8ff', '#8a3df0', '#35107c', '160,80,255'], fire: ['#fff3b8', '#ffc23f', '#ff7a1c', '#c62f12', '255,140,50'], wax: ['#fffbe0', '#ffe07a', '#ffae3a', '#d9762a', '255,190,90'], teal: ['#f0fffb', '#9af5e4', '#2fc4b4', '#0e6f78', '90,240,220'], blue: ['#f6fcff', '#a6e0ff', '#349dff', '#1a3cb0', '90,170,255'], dark: ['#ffe0d0', '#ff6a4c', '#b3122c', '#3a0a22', '230,40,50'] };
   const gl = new Map();
   function glow(x, y, r, c, a = 1) { let q = gl.get(c); if (!q) { q = document.createElement('canvas'); q.width = q.height = 64; const h = q.getContext('2d'), w = h.createRadialGradient(32, 32, 0, 32, 32, 32); w.addColorStop(0, `rgba(${c},1)`); w.addColorStop(.35, `rgba(${c},.45)`); w.addColorStop(1, `rgba(${c},0)`); h.fillStyle = w; h.fillRect(0, 0, 64, 64); gl.set(c, q); } const o = g.globalAlpha; g.globalAlpha = o * cl(a); g.drawImage(q, x - r, y - r, r * 2, r * 2); g.globalAlpha = o; }
   const dot = (x, y, r, c, a = 1) => { if (r <= 0 || a <= 0) return; const o = g.globalAlpha; g.globalAlpha = o * cl(a); g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = o; };
@@ -79,6 +79,11 @@ const FX = (() => {
 
   /* after-effects that stay on a figure for a moment: x,y = feet */
   const HOLD = { burn: 1500, frost: 900, shock: 700, doom: 1000 };
+  /* the ground around the Black Knight: dark smoke creeps out from under him and violet light beats like a heart */
+  function dread(c, x, y, s, t, id) {
+    g = c; g.save(); const b = Math.pow(Math.abs(Math.sin(t / 620 + id)), 3); g.save(); g.translate(x, y); g.scale(1, .42); glow(0, 0, s * (.72 + b * .16), '150,70,255', .55 + b * .35); g.restore();
+    for (let i = 0; i < 9; i++) { const k = (t / 2400 + i / 9) % 1, a = i * 2.4 + id, r = (.12 + k * .5) * s; puff(x + Math.cos(a) * r, y + Math.sin(a) * r * .4 - k * s * .1, s * (.07 + k * .1), i % 3 ? '#12061f' : '#4a1c96', .62 * Math.sin(k * Math.PI)); } g.restore();
+  }
   /* frozen: ice has grown up around the feet and over the body, cold air drifts away. x, y the feet, s the size of the figure */
   function frozen(c, x, y, s, t, id) {
     g = c; g.save(); glow(x, y - s * .35, s * .55, '150,215,255', .55); const ice = (dx, h, w, l, a) => { const X = x + dx * s, Y = y + s * .05, H = h * s, B = w * s, T = X + l * s; g.globalAlpha = a; const p = (f, ...q) => { g.fillStyle = f; g.beginPath(); for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.closePath(); g.fill(); }; g.lineJoin = 'round'; g.strokeStyle = '#0f4468'; g.lineWidth = s * .035; g.beginPath(); for (const [a1, b1] of [[X - B, Y], [X - B * .8 + l * s * .5, Y - H * .6], [T, Y - H], [X + B * .85 + l * s * .5, Y - H * .55], [X + B, Y]]) g.lineTo(a1, b1); g.closePath(); g.stroke(); p('#6fc0ea', X - B, Y, X - B * .8 + l * s * .5, Y - H * .6, T, Y - H, X + B * .85 + l * s * .5, Y - H * .55, X + B, Y); p('#2f86bc', X - B, Y, X - B * .8 + l * s * .5, Y - H * .6, T, Y - H, X - B * .1, Y); p('#f2fcff', X + B * .2, Y, T, Y - H, X + B * .6 + l * s * .5, Y - H * .54, X + B * .6, Y); };
@@ -149,7 +154,7 @@ const FX = (() => {
   }
 
   return {
-    ATK, HOLD, boom, spell, hold, frozen, shocked, serpent, serpentHead,
+    ATK, HOLD, boom, spell, hold, frozen, shocked, dread, serpent, serpentHead,
     fly(c, f, k, t, s) { g = c; g.save(); g.scale(s, s); FLY[f.p]({ ...f, x: f.x / s, y: f.y / s, X: f.X / s, Y: f.Y / s, r: Math.atan2(f.Y - f.y, f.X - f.x), L: Math.hypot(f.X - f.x, f.Y - f.y) / s }, k, t); g.restore(); g.globalAlpha = 1; },
     hit(c, f, k, t, x, y, s) { g = c; g.save(); g.translate(x, y); g.scale(s, s); HIT[f.i](f, k, t); g.restore(); g.globalAlpha = 1; },
     chips(c, f, k, x, y, s) { g = c; g.save(); g.translate(x, y); g.scale(s, s); chips(f, k); g.restore(); g.globalAlpha = 1; },

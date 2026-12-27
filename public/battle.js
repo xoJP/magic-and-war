@@ -49,7 +49,7 @@
     banner: T('Standard Bearer', 5, 10, 0, { charges: 3, buffs: ['dmg10', 'hp10', 'both5'], reach: 2, text: 'Has 3 different boosts for nearby troops and gives each of them once. No troop gets the same one twice.' }),
     colossus: T('Wax Colossus', 6, 80, 15, { wax: 1, text: 'Leaves a Wax Soldier behind when it falls.' }),
     mountain: T('Mountain Giant', 6, 150, 30, { siege: true }),
-    book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 30 life, 10 damage and 1 range. Works once per troop.' }),
+    book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 25 life, 5 damage and 1 range. Works once per troop.' }),
     egg: B('Ancient Egg', 6, 30, 0, { out: true, text: 'Grows every essence round, up to 7 fields. Hatch it when you want. Only stands outside of the bases, and only while you have no other egg and no Ancient Dragon.' }),
     necro: T('Necromancer', 6, 20, 5, { range: 2, air: true, text: 'Every troop that falls within 3 fields of him, yours or theirs, rises as a Skeleton for you.' }),
     skeleton: T('Skeleton', 0, 10, 10, { token: true, text: 'Raised by a Necromancer. It does not rise twice.' }),
@@ -58,7 +58,7 @@
     archmage: T('Archmage', 8, 15, 10, { range: 2, air: true, text: 'Every spell you cast makes him stronger for good. The dearer the spell, the more he gets: from 5 life and 5 damage for a Tornado up to 25 life and 15 damage for the Book of Anchoron.' }),
     ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, low: true, noBook: true, text: 'Crawls like a snake and attacks only from its head.' }),
     sin: B('Tower of Sin', 7, 40, 15, { range: 2, splash: 5, text: '5 damage around its target. Range 4 on an essence field.' }),
-    black: T('Black Knight', 7, 55, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim.' }),
+    black: T('Black Knight', 7, 45, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim.' }),
     golem: T('Golem', 10, 400, 25, { siege: true, home: true, text: 'Can only be placed right next to your own bell.' }),
     anchoron: T('Anchoron', 15, 200, 30, { fire: true, move: 0, range: 0, air: true, rite: true, noBook: true, text: 'Rises from your troop with the Book of Anchoron on the middle essence field. Adds its life and damage, and takes its steps and range.' })
   };
@@ -281,7 +281,7 @@
     const l = b.units.filter(hit);
     if (k === 'bolt') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 50)); if (k === 'inferno') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 30));
     if (k === 'quake') l.filter(u => foes(b, u.o, seat) && isB(u)).forEach(u => hurt(b, u, 20)); if (k === 'heal') l.filter(u => !foes(b, u.o, seat) && !isB(u) && !card(u).noHeal).forEach(u => mend(b, u, 20));
-    if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += 30; u.max += 30; u.dmg += 10; u.range++; ev(b, 'buff', { id: u.id, x, y }); }
+    if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += 25; u.max += 25; u.dmg += 5; u.range++; ev(b, 'buff', { id: u.id, x, y }); }
     if (k === 'tornado') { const c = { x, y }; b.units.filter(u => foes(b, u.o, seat) && !isB(u) && !u.body && !card(u).noPull && !safe(b, seat, u.x, u.y) && Math.max(Math.abs(u.x - x), Math.abs(u.y - y)) <= 2).sort((p, q) => dist(p, c) - dist(q, c)).forEach(u => { const s = area(b, k, x, y).filter(([X, Y]) => !at(b, X, Y)).map(([X, Y]) => ({ x: X, y: Y })).sort((p, q) => dist(p, c) - dist(q, c))[0]; if (s && dist(s, c) < dist(u, c)) { const f = [u.x, u.y]; u.x = s.x; u.y = s.y; ev(b, 'move', { id: u.id, path: [f, [s.x, s.y]] }); } }); }
   }
   /* guarded walls shoot by themselves the moment an enemy troop comes into their range or fights there, once per round, or at the end of their owner's turn.
