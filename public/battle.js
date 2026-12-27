@@ -20,7 +20,7 @@
     longbow: T('Longbowman', 3, 10, 10, { range: 3, air: true }),
     powder: T('Powder Runner', 3, 10, 0, { move: 3, boom: 10, text: 'Blows up for 10 damage in a 3x3 area.' }),
     waxgiant: T('Wax Giant', 3, 50, 10, { wax: 1 }),
-    icemage: T('Ice Mage', 3, 15, 5, { range: 2, air: true, stun: true, text: 'Freezes its target for one turn.' }),
+    icemage: T('Ice Mage', 4, 15, 5, { range: 2, air: true, stun: true, text: 'Freezes its target for one turn.' }),
     digger: T('Essence Digger', 3, 20, 5, { text: 'Digs 1 extra essence on an essence field.' }),
     minigolem: T('Mini Golem', 3, 80, 10, { siege: true }),
     tornado: Z('Tornado', 2, { w: 3, h: 3, text: 'Pulls nearby enemy troops towards one point.' }),
