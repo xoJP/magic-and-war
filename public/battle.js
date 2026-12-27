@@ -7,7 +7,7 @@
   const B = (name, cost, hp, dmg, o) => T(name, cost, hp, dmg, { kind: 'building', move: 0, air: true, ...o });
   const Z = (name, cost, o) => ({ name, cost, kind: 'spell', ...o });
   const CARDS = {
-    waxsoldier: T('Wax Soldier', 1, 10, 5, { wax: 1 }),
+    waxsoldier: T('Wax Soldier', 1, 10, 5, { wax: 1, text: 'Walk one onto another and they form a Wax Army, up to five on one field.' }),
     bat: T('Bat', 1, 5, 5, { fly: true, air: true, beast: 1 }),
     archer: T('Archer', 2, 10, 10, { range: 2, air: true }),
     bandit: T('Bandit', 2, 20, 15),
@@ -25,7 +25,7 @@
     minigolem: T('Mini Golem', 3, 80, 10, { siege: true }),
     tornado: Z('Tornado', 2, { w: 3, h: 3, text: 'Pulls nearby enemy troops towards one point.' }),
     quake: Z('Earthquake', 3, { w: 2, h: 2, text: '20 damage to buildings in a 2x2 area.' }),
-    waxarmy: T('Wax Army', 4, 50, 25, { wax: 1, text: 'Five Wax Soldiers. Every fallen one takes 5 damage with him. Walk Wax Soldiers in to fill it up.' }),
+    waxarmy: T('Wax Army', 4, 50, 25, { wax: 1, text: 'Five Wax Soldiers. Every fallen one takes 5 damage with him. Wax Soldiers can walk in to fill it up, and two small armies can join.' }),
     bear: T('Bear', 4, 30, 15, { move: 2, beast: 1 }),
     mage: T('Mage', 4, 20, 20, { fire: true, range: 2, air: true }),
     harpoon: T('Harpooner', 4, 20, 10, { range: 3, air: true, hook: true, text: 'Pull: drags a troop to him. Jump: drags himself to a wall, rock, building or troop.' }),
@@ -123,9 +123,15 @@
   const king = (b, o) => b.units.some(u => u.o === o && u.k === 'waxking');
   /* the Wax King strengthens every wax troop of his player for as long as he stands */
   const WAXHP = { waxsoldier: 2, waxarmy: 10, waxdragon: 5, waxgiant: 10, colossus: 10 }, WAXDMG = { waxsoldier: 2, waxdragon: 5, colossus: 5 };
-  function tune(b, o) { const on = king(b, o); for (const u of b.units) { const d = u.o === o && WAXHP[u.k]; if (!d || !!u.kb === on) continue; if (on) { u.kb = 1; u.hp += d; u.max += d; } else { delete u.kb; u.max -= d; u.hp = Math.min(u.hp, u.max); } } }
+  function tune(b, o) { const on = king(b, o); for (const u of b.units) { const d = u.o === o && WAXHP[u.k]; if (!d || !!u.kb === on) continue; if (u.k === 'waxarmy') { const z = on ? 1.2 : 1 / 1.2; u.hp = Math.ceil(u.hp * z - .001); u.max = Math.ceil(u.max * z - .001); if (on) u.kb = 1; else delete u.kb; } else if (on) { u.kb = 1; u.hp += d; u.max += d; } else { delete u.kb; u.max -= d; u.hp = Math.min(u.hp, u.max); } } }
   /* how many soldiers of a wax army still stand */
   const count = (b, u) => Math.min(5, Math.ceil(u.hp / (king(b, u.o) ? 12 : 10)));
+  /* wax folk on one field: soldiers and armies join as long as there are not more than five. The one who stands there takes the other in */
+  const heads = (b, u) => u.k === 'waxsoldier' ? 1 : u.k === 'waxarmy' ? count(b, u) : 9, joins = (b, u, w) => w !== u && w.o === u.o && heads(b, u) + heads(b, w) < 6;
+  function join(b, u, a) {
+    const n = heads(b, u) + heads(b, a), per = king(b, a.o) ? 12 : 10, more = v => v.dmg - CARDS[v.k].dmg, extra = more(u) + more(a), was = a.hp; a.max = Math.max(a.k === 'waxarmy' ? a.max : 0, n * per); a.hp = Math.min(a.max, a.hp + u.hp); a.k = 'waxarmy'; a.dmg = CARDS.waxarmy.dmg + extra; a.range = Math.max(a.range, u.range); if (u.book) a.book = true;
+    for (const k of ['got', 'up', 'fed']) if (u[k]) a[k] = (a[k] || []).concat(u[k]); return a.hp - was;
+  }
   function spawn(b, o, k, x, y) {
     const c = CARDS[k], u = { id: ++b.id, k, o, x, y, hp: c.hp, max: c.hp, dmg: c.dmg, range: c.range };
     if (c.charges) u.left = c.charges; if (k === 'egg') u.age = 1; if (k === 'ram') u.hits = 0;
@@ -178,7 +184,7 @@
   function moves(b, u) {
     const c = card(u), out = new Map(); if (isB(u) || u.stun || stepsLeft(b, u) <= 0) return out;
     let edge = [[u.x, u.y, []]]; const seen = new Set([u.x + ',' + u.y]);
-    for (let i = 0; i < stepsLeft(b, u); i++) { const nx = []; for (const [x, y, p] of edge) for (const [dx, dy] of DIR8) { if (!c.fly && shut(b, x, y, dx, dy)) continue; const X = x + dx, Y = y + dy, k = X + ',' + Y; if (seen.has(k) || !MAPS[b.map].has.has(k)) continue; const w = at(b, X, Y), free = passes(b, u, w); if (w && u.k === 'waxsoldier' && w.k === 'waxarmy' && w.o === u.o && count(b, w) < 5) { seen.add(k); const q = p.concat([[X, Y]]); q.n = i + 1; q.into = w; out.set(k, q); continue; } if (w && !c.fly && !free) continue; seen.add(k); const q = p.concat([[X, Y]]); q.n = i + 1; (free ? edge : nx).push([X, Y, q]); if (!w || hover(b, u, w, X, Y)) out.set(k, q); } edge = nx; }
+    for (let i = 0; i < stepsLeft(b, u); i++) { const nx = []; for (const [x, y, p] of edge) for (const [dx, dy] of DIR8) { if (!c.fly && shut(b, x, y, dx, dy)) continue; const X = x + dx, Y = y + dy, k = X + ',' + Y; if (seen.has(k) || !MAPS[b.map].has.has(k)) continue; const w = at(b, X, Y), free = passes(b, u, w); if (w && joins(b, u, w)) { seen.add(k); const q = p.concat([[X, Y]]); q.n = i + 1; q.into = w; out.set(k, q); continue; } if (w && !c.fly && !free) continue; seen.add(k); const q = p.concat([[X, Y]]); q.n = i + 1; (free ? edge : nx).push([X, Y, q]); if (!w || hover(b, u, w, X, Y)) out.set(k, q); } edge = nx; }
     return out;
   }
   function targets(b, u, from = u) {
@@ -258,7 +264,7 @@
     if (m.a === 'raze') { if (u.k !== 'wall') return 'Only walls can be torn down.'; b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'buff') { const f = Object.hasOwn(BUFFS, m.kind) && BUFFS[m.kind]; if (!f || !(coach(u).buffs || []).includes(m.kind) || !buffable(b, u, m.kind).includes(t)) return boosts(u).includes(m.kind) ? u.k === 'banner' && t && (t.fed || []).includes(u.id) ? 'This Standard Bearer has boosted that troop already.' : 'That troop is out of reach or has this boost already.' : 'This boost is already given.'; u.left--; u.gave = (u.gave || []).concat(m.kind); t.got = (t.got || []).concat(mark(u, m.kind)); t.up = (t.up || []).concat(m.kind); if (u.k === 'banner') t.fed = (t.fed || []).concat(u.id); t.dmg += f.dmg; t.hp += f.hp; t.max += f.hp; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
     if (m.a === 'ride') { if (!(u.id in b.moved) && actsLeft(b) < 1) return 'Your 3 actions are used.'; if (!ridable(b, u).includes(t)) return 'No beast next to the Poacher.'; t.rider = true; t.left = u.left; if (u.gave) t.gave = u.gave.slice(); if (u.got) t.got = (t.got || []).concat(u.got); if (u.up) t.up = (t.up || []).concat(u.up); if (u.fed) t.fed = (t.fed || []).concat(u.fed); t.hp += u.hp; t.max += u.max; t.dmg += u.dmg; b.units.splice(b.units.indexOf(u), 1); spent(b, b.moved, u, 0); b.moved[t.id] = 99; b.last = t.id; ev(b, 'move', { id: u.id, path: [[u.x, u.y], [t.x, t.y]] }); ev(b, 'join', { id: u.id, to: t.id, x: t.x, y: t.y, d: u.hp, ride: true }); return null; }
-    if (m.a === 'move') { if (stepsLeft(b, u) <= 0 && speed(b, u) > 0) return u.id in b.moved ? 'It moved already this turn.' : 'Your 3 actions are used.'; const p = moves(b, u).get(x + ',' + y); if (!p) return "It can't go there."; const f = [u.x, u.y]; if (u.len) { const was = u.body, body = [...p.slice(0, -1).reverse(), f, ...was].slice(0, u.len - 1); u.x = x; u.y = y; u.body = body; spent(b, b.moved, u, p.n); ev(b, 'move', { id: u.id, path: [f].concat(p), body, was }); return null; } if (p.into) { const a = p.into, h = Math.min(u.hp, a.max - a.hp); b.units.splice(b.units.indexOf(u), 1); a.hp += h; spent(b, b.moved, u, 99); ev(b, 'move', { id: u.id, path: [f].concat(p) }); ev(b, 'join', { id: u.id, to: a.id, x, y, d: h }); return null; } u.x = x; u.y = y; spent(b, b.moved, u, p.n); if (card(u).slow || u.slow) u.rest = b.round + 1; ev(b, 'move', { id: u.id, path: [f].concat(p) }); return null; }
+    if (m.a === 'move') { if (stepsLeft(b, u) <= 0 && speed(b, u) > 0) return u.id in b.moved ? 'It moved already this turn.' : 'Your 3 actions are used.'; const p = moves(b, u).get(x + ',' + y); if (!p) return "It can't go there."; const f = [u.x, u.y]; if (u.len) { const was = u.body, body = [...p.slice(0, -1).reverse(), f, ...was].slice(0, u.len - 1); u.x = x; u.y = y; u.body = body; spent(b, b.moved, u, p.n); ev(b, 'move', { id: u.id, path: [f].concat(p), body, was }); return null; } if (p.into) { const a = p.into, h = join(b, u, a); b.units.splice(b.units.indexOf(u), 1); spent(b, b.moved, u, 99); ev(b, 'move', { id: u.id, path: [f].concat(p) }); ev(b, 'join', { id: u.id, to: a.id, x, y, d: h, army: true }); return null; } u.x = x; u.y = y; spent(b, b.moved, u, p.n); if (card(u).slow || u.slow) u.rest = b.round + 1; ev(b, 'move', { id: u.id, path: [f].concat(p) }); return null; }
     if (m.a === 'hook') {
       const h = (m.way === 'pull' || m.way === 'jump') && hooks(b, u, m.way).find(v => v[0] === t); if (!h) return 'The harpoon cannot do that.'; spent(b, b.struck, u, 1); const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1] });
       if (foes(b, t.o, seat) && !isB(t) && hurt(b, t, power(b, u), u)) return null; const g = m.way === 'pull' ? t : u, c = h[1], f = [g.x, g.y]; g.x = c.x; g.y = c.y; ev(b, 'move', { id: g.id, path: [f, [c.x, c.y]] }); if (g === t) guard(b, t); return null;
