@@ -287,54 +287,10 @@
 
   /* walking distance to a point, walls and troops count as extra steps */
   function field(b, goal, fly) { const D = new Map([[goal.join(), 0]]), q = [goal]; while (q.length) { q.sort((p, r) => D.get(p.join()) - D.get(r.join())); const [x, y] = q.shift(); for (const [dx, dy] of DIR8) { if (!fly && shut(b, x, y, dx, dy)) continue; const k = (x + dx) + ',' + (y + dy); if (!MAPS[b.map].has.has(k)) continue; const w = at(b, x + dx, y + dy), d = D.get(x + ',' + y) + 1 + (w && !fly ? w.k === 'wall' || w.k === 'rock' ? 3 : 1 : 0); if (!D.has(k) || d < D.get(k)) { D.set(k, d); q.push([x + dx, y + dy]); } } } return D; }
-  /* the computer player: returns its next command */
   /* how long the events after number n are seen, in ms of real time */
   const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
-  /* save: true means it plays no more cards this turn */
-  function think(b, seat, save) {
-    const P = b.players[seat], M = MAPS[b.map], foe = b.units.filter(u => foes(b, u.o, seat)), mine = b.units.filter(u => u.o === seat), troops = mine.filter(u => !isB(u)), own = mine.find(u => u.k === 'bell'), bell = own && foe.filter(u => u.k === 'bell').sort((p, q) => dist(p, own) - dist(q, own))[0]; if (!bell) return { a: 'end' };
-    const free = placeable(b, seat, 'knight'), wells = M.wells.filter(w => homeOf(b, w) < 0 && M.seats[seat].has.has(w[0] + ',' + w[1]) && !at(b, w[0], w[1])), danger = foe.filter(u => !isB(u) && dist(u, own) <= 7), worth = u => u.k === 'rock' ? 0 : u.k === 'bell' ? 40 : u.k === 'wall' ? 6 : (card(u).cost || 6) * 4;
-    // cards
-    const E = save ? -1 : P.essence, opts = P.hand.map((k, i) => ({ k, i, c: CARDS[k] })).filter(o => o.c.cost <= E);
-    const spells = P.hand.filter(k => CARDS[k].kind === 'spell').length; if (!P.shop && spells >= 2 && E >= RULES.shop) return { a: 'shop' };
-    if (P.shop) for (const o of opts.filter(o => o.c.kind === 'spell')) {
-      let best = null; for (const [x, y] of placeable(b, seat, o.k)) { const A = area(b, o.k, x, y).map(c => at(b, c[0], c[1])).filter(Boolean); let v = 0; for (const u of A) { if (u.k === 'bell' || u.k === 'rock') continue; const d = o.k === 'bolt' ? 50 : o.k === 'quake' ? 20 : 30; if ((o.k === 'bolt' || o.k === 'inferno' || (o.k === 'quake' && isB(u))) && foes(b, u.o, seat)) v += Math.min(d, u.hp) / 5 + (u.hp <= d ? worth(u) / 2 : 0); if (o.k === 'heal' && u.o === seat && !isB(u)) v += Math.min(20, u.max - u.hp) / 2; if (o.k === 'book') v += u.hp / 4 + (u.dmg ? 4 : 0); } if (!best || v > best.v) best = { v, x, y }; }
-      if (best && best.v >= o.c.cost * 2.4) return { a: 'card', i: o.i, x: best.x, y: best.y };
-    }
-    { const o = opts.find(o => o.c.rite), c = o && placeable(b, seat, o.k)[0]; if (c) return { a: 'card', i: o.i, x: c[0], y: c[1] }; }
-    { const o = opts.find(o => o.c.home), c = o && placeable(b, seat, o.k)[0]; if (c) return { a: 'card', i: o.i, x: c[0], y: c[1] }; }
-    { const o = !danger.length && mine.filter(u => u.k === 'factory').length < 2 && opts.find(o => o.c.well), l = o ? placeable(b, seat, o.k) : [], c = l.find(c => !at(b, c[0], c[1])) || l[0]; if (c) { const a = at(b, c[0], c[1]) && asides(b, c[0], c[1])[0]; return { a: 'card', i: o.i, x: c[0], y: c[1], ...(a ? { px: a[0], py: a[1] } : {}) }; } }
-    { const o = !danger.length && !mine.some(u => u.k === 'egg') && troops.length > 2 && opts.find(o => o.c.out), c = o && placeable(b, seat, o.k).sort((p, q) => dist({ x: p[0], y: p[1] }, own) - dist({ x: q[0], y: q[1] }, own))[0]; if (c) return { a: 'card', i: o.i, x: c[0], y: c[1] }; }
-    const bodies = opts.filter(o => o.c.kind !== 'spell' && !o.c.out && !o.c.rite && !o.c.home && !o.c.well).sort((p, q) => q.c.cost - p.c.cost);
-    if (bodies.length && free.length) {
-      const put = (o, c) => ({ a: 'card', i: o.i, x: c[0], y: c[1] });
-      const tow = bodies.find(o => DEFENCE.has(o.k)), wl = tow && mine.filter(u => u.k === 'wall' && all(b, u.x, u.y).length === 1).sort((p, q) => q.tier - p.tier)[0]; if (wl) return put(tow, [wl.x, wl.y]);
-      if (wells.length) { const o = bodies.find(o => o.k === 'digger') || bodies.find(o => o.c.kind === 'building' && o.k !== 'waxhut') || bodies[bodies.length - 1]; if (o.c.cost <= 3 || E >= o.c.cost + 1) return put(o, wells[0]); }
-      { const o = bodies.find(o => o.k === 'digger'), goal = M.wells.filter(w => homeOf(b, w) < 0 && !troops.some(u => u.k === 'digger' && dist(u, { x: w[0], y: w[1] }) < 4)).sort((p, q) => dist({ x: p[0], y: p[1] }, own) - dist({ x: q[0], y: q[1] }, own))[0], g = goal && { x: goal[0], y: goal[1] }; if (o && g && troops.filter(u => u.k === 'digger').length < 2) { const c = placeable(b, seat, 'digger').sort((p, q) => dist({ x: p[0], y: p[1] }, g) - dist({ x: q[0], y: q[1] }, g))[0]; if (c) return put(o, c); } }
-      if (danger.length || troops.length < 7 || E >= 12) { const o = bodies.find(o => !['repair', 'poacher'].includes(o.k)) || bodies[0], d = danger[0], spots = free.filter(c => !wellAt(b, c[0], c[1])).sort((p, q) => d ? dist({ x: p[0], y: p[1] }, d) - dist({ x: q[0], y: q[1] }, d) : o.c.kind === 'building' ? q[0] - p[0] : p[0] - q[0]); if (spots.length) return put(o, spots[0]); }
-    }
-    for (const u of troops) for (const kind of boosts(u)) { const l = buffable(b, u, kind).filter(t => t.dmg > 0).sort((p, q) => q.hp - p.hp); if (l.length) return { a: 'buff', id: u.id, to: l[0].id, kind }; }
-    if (income(b, seat) > 1 && (E >= 6 || (danger.length && E >= 1))) { const w = mine.filter(u => (u.tier || u.wall) && (u.tier || u.wall) < 4 && WALLS[(u.tier || u.wall) + 1].cost <= E)[0]; if (w) return { a: 'up', id: w.id }; }
-    { const e = mine.find(u => u.k === 'egg' && !u.stun && (u.age >= 4 || u.age > 1 && u.hp < u.max)); if (e) return { a: 'hatch', id: e.id }; }
-    // the one troop that acts, or a tower that shoots by hand
-    {
-      const DF = { g: field(b, [bell.x, bell.y], false), f: field(b, [bell.x, bell.y], true) }; let best = null;
-      for (const u of troops.concat(mine.filter(u => DEFENCE.has(u.k)))) {
-        const c = card(u), D = c.fly ? DF.f : DF.g, home = fieldAt(b, u.x, u.y), spots = [[u.x, u.y]].concat([...moves(b, u).values()].map(p => p[p.length - 1]));
-        for (const [x, y] of spots) {
-          const go = x !== u.x || y !== u.y, w = fieldAt(b, x, y); let v = (D.get(u.x + ',' + u.y) - D.get(x + ',' + y)) * (u.dmg || c.boom ? 1.6 + u.dmg / 40 : .4); if (home && go) v -= home[2] * 5 + (u.k === 'digger' ? 9 : 0); if (w && go) v += w[2] * 6 + (u.k === 'digger' ? 6 : 0); if (u.k === 'digger' && go && !w && !home) { const best = (X, Y) => Math.min(...M.wells.filter(q => homeOf(b, q) < 0 && !at(b, q[0], q[1])).map(q => Math.max(Math.abs(q[0] - X), Math.abs(q[1] - Y))), 99); v = (best(u.x, u.y) - best(x, y)) * 4; }
-          let tv = 0, to = null; if (c.boom) tv = targets(b, u, { x, y, k: u.k }).reduce((s, t) => t.k === 'rock' ? s : s + Math.min(c.boom, t.hp) / 3 + (t.hp <= c.boom ? worth(t) / 2 : 0), 0) - 5, to = tv > 0 ? 1 : null;
-          else for (const t of targets(b, u, { x, y, k: u.k })) { const d = power(b, u), s = t.k === 'rock' ? D.get(t.x + ',' + t.y) < D.get(x + ',' + y) ? 1.2 : 0 : c.heal ? Math.min(c.heal, t.max - t.hp) / 3 : Math.min(d, t.hp) / (t.k === 'bell' ? 1.2 : 2.5) + (t.hp <= d ? worth(t) * .7 : 0) + (dist(t, own) <= 6 && !isB(t) ? 5 : 0); if (s > tv) { tv = s; to = t.id; } }
-          if (to) v += tv; if (!to) { const near = foe.filter(t => t.dmg && canHit(b, t, u) && Math.abs(t.x - x) + Math.abs(t.y - y) <= t.range + (card(t).move || 0)).reduce((s, t) => s + t.dmg, 0); if (go && near >= u.hp) v -= Math.max(0, 2.6 - b.round / 8); }
-          if (v > .3 && (!best || v > best.v)) best = { v, u, x, y, go, to };
-        }
-      }
-      if (best) return best.go ? { a: 'move', id: best.u.id, x: best.x, y: best.y } : best.to ? { a: 'hit', id: best.u.id, to: best.to } : { a: 'end' };
-    }
-    return { a: 'end' };
-  }
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, think, view, okDeck, at, get, isB, wellAt };
+  const api = { actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);

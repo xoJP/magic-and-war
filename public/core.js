@@ -1,12 +1,6 @@
 /* Magic and War: lobby rules. Runs on the server (online) and in the browser (preview). */
 (function (root) {
-  const War = typeof module !== 'undefined' && module.exports ? require('./battle.js') : root.MWB;
-  const BOT_DECKS = [
-    ['digger', 'waxsoldier', 'waxgiant', 'waxarmy', 'waxdragon', 'waxking', 'colossus', 'waxhut'],
-    ['digger', 'bandit', 'wolf', 'bear', 'archer', 'knight', 'catapult', 'dragon'],
-    ['digger', 'shield', 'minigolem', 'mage', 'icemage', 'powder', 'bowtower', 'mountain'],
-    ['digger', 'bat', 'crossbow', 'miner', 'knight', 'ram', 'bolt', 'black']
-  ];
+  const War = typeof module !== 'undefined' && module.exports ? require('./battle.js') : root.MWB, Bot = typeof module !== 'undefined' && module.exports ? require('./bot.js') : root.MWBot;
   const MODES = {
     duel: { name: 'Duel', size: 2, min: 2, teams: false, text: 'One against one' },
     ffa: { name: 'Free for all', size: 4, min: 2, teams: false, text: 'Up to four, last bell standing' },
@@ -14,7 +8,7 @@
     master: { name: 'Game Master', size: 4, min: 2, teams: false, gm: true, text: 'Free for all for up to four. You host, watch and see every deck' }
   };
   /* thinking time. min: minutes each player has for the whole battle, like a chess clock; 0: a fixed time per turn instead */
-  const TIMES = { 3: { name: '3 min', min: 3 }, 5: { name: '5 min', min: 5 }, 10: { name: '10 min', min: 10 }, 20: { name: '20 min', min: 20 }, turn: { name: '90 s a turn', min: 0 } }, LEVELS = { easy: { name: 'Easy', cards: 1, acts: 1, nap: .35 }, normal: { name: 'Normal', cards: 2, acts: 2, nap: .1 }, hard: { name: 'Hard', cards: 25, acts: 3, nap: 0 } }, THEMES = ['Greenlands', 'Frozen Lake', 'Ashlands', 'Desert Ruins'], mapOf = m => /^[0-3]$/.test(String(m)) ? String(m) : 'random', timeOf = t => Object.hasOwn(TIMES, t) ? String(t) : '10';
+  const TIMES = { 3: { name: '3 min', min: 3 }, 5: { name: '5 min', min: 5 }, 10: { name: '10 min', min: 10 }, 20: { name: '20 min', min: 20 }, turn: { name: '90 s a turn', min: 0 } }, LEVELS = { easy: { name: 'Easy' }, normal: { name: 'Normal' }, hard: { name: 'Hard' } }, THEMES = ['Greenlands', 'Frozen Lake', 'Ashlands', 'Desert Ruins'], mapOf = m => /^[0-3]$/.test(String(m)) ? String(m) : 'random', timeOf = t => Object.hasOwn(TIMES, t) ? String(t) : '10';
   const CRESTS = ['flame', 'moon', 'sun', 'sword', 'crown', 'eye'];
   const PARTY_MAX = 4;
   const clean = (s, n) => String(s == null ? '' : s).normalize('NFKC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -82,7 +76,8 @@
     /* battles */
     fight(r) {
       clearInterval(r.timer); r.timer = null; r.phase = 'battle'; r.left = 0;
-      r.war = War.make(r.mode === 'duel' ? 'duel' : 'quad', r.slots.map(s => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: BOT_DECKS[Math.random() * BOT_DECKS.length | 0] } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
+      const used = [];
+      r.war = War.make(r.mode === 'duel' ? 'duel' : 'quad', r.slots.map(s => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), d))(Bot.deck(Math.random, used)) } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
       if (r.map !== 'random') r.war.theme = +r.map;
       r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
     }
@@ -97,14 +92,14 @@
       r.tick = setTimeout(() => { if (r.war !== b || b.winner != null || mark !== b.round + ':' + b.turn) return; War.act(b, seat, r.clocks ? { a: 'giveup', why: 'time' } : { a: 'end' }); this.clock(r); this.push(); }, Math.max(0, r.ends - now) + 60);
       if (fresh) { clearTimeout(r.botT); if (r.seats[seat].bot) this.brain(r, b, seat); }
     }
-    /* a computer player's turn: it watches, thinks, does one thing, and so on. The level decides how many cards it plays and whether it ever overlooks something */
+    /* a computer player's turn: it looks at the map, makes up a plan for the whole turn (bit by bit, so the server never stands still) and then plays it with the pauses a person needs */
     brain(r, b, seat) {
-      const friend = r.seats.some((s, i) => !s.bot && !War.foes(b, i, seat)), lv = LEVELS[friend ? 'hard' : r.level || 'normal'], nap = Math.random() < lv.nap; let n = 0, cards = 0;
-      const wait = first => { const slow = r.clocks && r.clocks[seat] < this.minute / 2 ? .25 : 1; r.botT = setTimeout(go, Math.max(0, r.free - Date.now()) + this.pace * slow * (first ? 1.3 : .8 + Math.random() * .7)); };
-      const go = () => {
-        if (r.war !== b || b.winner != null || b.turn !== seat) return; let m = ++n > 25 ? { a: 'end' } : War.think(b, seat, cards >= lv.cards); if ((m.a === 'move' || m.a === 'hit') && (nap || b.acts >= lv.acts && !(m.id in (m.a === 'move' ? b.moved : b.struck)))) m = { a: 'end' };
-        if (['card', 'wall', 'up', 'shop'].includes(m.a)) cards++; const mark = r.mark; if (War.act(b, seat, m)) War.act(b, seat, { a: 'end' }); this.clock(r); this.push(); if (r.mark === mark && b.winner == null) wait();
-      }; wait(true);
+      const friend = r.seats.some((s, i) => !s.bot && !War.foes(b, i, seat)), skill = Bot.SKILL[friend ? 'hard' : r.level || 'normal'], pace = this.pace / 1300, on = () => r.war === b && b.winner == null && b.turn === seat, t0 = Date.now(), think = Bot.turn(b, seat, skill, () => Date.now() - t0 > 3500 * pace); let list = null, was = null, n = 0;
+      const share = Bot.share(b, r.clocks ? r.clocks[seat] * 60000 / this.minute : null) * pace * (b.players.length > 2 ? .7 : 1), later = (f, ms) => { r.botT = setTimeout(f, ms); };
+      const mull = () => { if (!on()) return; const s = Date.now(); for (;;) { const x = think.next(); if (x.done) { list = x.value; const left = r.clocks ? r.clocks[seat] * 60000 / this.minute : 1e6; if (left < 60000) list = list.slice(0, left < 20000 ? 1 : left < 40000 ? 2 : 3); break; } if (Date.now() - s >= 6) return later(mull, 20 * pace); } next(t0); };
+      const next = since => { const w = list[n] || { m: { a: 'end' }, lead: 9 }; later(() => play(w), Math.max(0, Math.max(r.free, since) - Date.now() + Bot.pause(b, w, was, share))); };
+      const play = w => { if (!on()) return; n++; was = w.m; const mark = r.mark; if (War.act(b, seat, w.m)) War.act(b, seat, { a: 'end' }); this.clock(r); this.push(); if (r.mark === mark && b.winner == null) next(0); };
+      later(mull, 0);
     }
     do_play(p, m) {
       const r = this.mine(p), b = r && r.war; if (!b || !m.cmd || typeof m.cmd !== 'object') return; const seat = r.seats.findIndex(s => s.id === p.id); if (seat < 0) return;

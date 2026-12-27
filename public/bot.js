@@ -1,0 +1,202 @@
+/* Magic and War: the computer player. It has no special rules for single cards: it copies the battle, really plays each idea there with the
+   same rules everybody has, looks at what came out of it, and takes the idea that leaves it best off. So it understands every troop, spell,
+   wall and boost as they are in battle.js, also when their numbers change. It never looks at the cards or the essence of the others. */
+(function (root) {
+  const B = typeof module !== 'undefined' && module.exports ? require('./battle.js') : root.MWB, { CARDS, WALLS, RULES, MAPS, DEFENCE, foes, isB } = B;
+  const card = u => CARDS[u.k] || {}, far = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)), gap = (a, u) => u.body ? Math.min(...B.cells(u).map(c => Math.max(Math.abs(a.x - c[0]), Math.abs(a.y - c[1])))) : far(a, u);
+  const copy = b => ({ ...b, units: b.units.map(u => ({ ...u })), players: b.players.map(p => ({ ...p, hand: (p.hand || []).slice(), queue: (p.queue || []).slice() })), moved: { ...b.moved }, struck: { ...b.struck }, events: [] });
+
+  /* ---- decks ---- every idea has cards that belong together (core) and cards that fit to it (more) */
+  const IDEAS = {
+    wax: { core: ['digger', 'waxking', 'waxarmy', 'waxsoldier'], more: ['waxhut', 'waxdragon', 'colossus', 'waxgiant', 'waxgiant', 'banner', 'archer', 'miner'] },
+    beasts: { core: ['digger', 'poacher', 'bear', 'wolf'], more: ['banner', 'bat', 'dragon', 'archer', 'crossbow', 'ram', 'bandit', 'black', 'miner'] },
+    fortress: { core: ['digger', 'bowtower', 'catapult', 'crossbow'], more: ['tesla', 'firetower', 'sin', 'repair', 'factory', 'bandit', 'mountain', 'minigolem', 'golem', 'shield', 'archer', 'giant', 'miner'] },
+    ritual: { core: ['digger', 'book', 'anchoron', 'knight'], more: ['bandit', 'waxarmy', 'crossbow', 'archer', 'shield', 'wolf', 'miner', 'waxgiant'] },
+    nest: { core: ['digger', 'egg', 'shield', 'archer'], more: ['bear', 'harpoon', 'icemage', 'knight', 'crossbow', 'healer', 'miner', 'catapult', 'olddragon'] },
+    siege: { core: ['digger', 'ram', 'catapult', 'knight'], more: ['minigolem', 'mountain', 'miner', 'banner', 'archer', 'crossbow', 'healer', 'golem', 'quake', 'repair'] },
+    sky: { core: ['digger', 'dragon', 'waxdragon', 'bat'], more: ['mage', 'banner', 'crossbow', 'miner', 'shield', 'bandit', 'ram', 'black'] },
+    wizards: { core: ['digger', 'mage', 'icemage', 'inferno', 'bolt'], more: ['shield', 'olddragon', 'factory', 'miner', 'knight', 'heal', 'tornado', 'giant'] },
+    army: { core: ['digger', 'knight', 'archer', 'banner'], more: ['bandit', 'shield', 'healer', 'giant', 'black', 'crossbow', 'miner', 'ram', 'harpoon', 'bear'] }
+  };
+  const fine = d => { const c = d.map(k => CARDS[k]), cost = c.reduce((s, v) => s + v.cost, 0) / 8, sp = c.filter(v => v.kind === 'spell').length; return cost <= (d.includes('anchoron') ? 5.4 : 4.5) && c.filter(v => v.cost <= 3).length >= 3 && sp !== 1 + (d.includes('book') && d.includes('anchoron') ? 9 : 0) && sp <= 3 && c.filter(v => v.dmg && !v.siege && v.kind !== 'spell').length >= 3 && c.some(v => v.air && v.dmg) && c.some(v => v.siege || v.dmg >= 20); };
+  function deck(rnd = Math.random, not = []) {
+    let names = Object.keys(IDEAS).filter(n => !not.includes(n)); if (!names.length) names = Object.keys(IDEAS); const name = names[rnd() * names.length | 0], I = IDEAS[name]; let d;
+    for (let i = 0; i < 60; i++) { d = I.core.slice(); const rest = I.more.filter(k => !d.includes(k)); while (d.length < 8) { const k = rest.splice(rnd() * rest.length | 0, 1)[0]; if (!k) break; if (!d.includes(k)) d.push(k); } if (d.length === 8 && fine(d)) break; }
+    d.idea = name; return d;
+  }
+
+  /* the weights of its judgement; found by letting many versions play against each other */
+  const BASE = { ess: .65, inc: .7, foeInc: .55, wall: .22, march: .45, press: .25, fear: 1, hit: .84, well: 3.2, guard: .42, bell: 45, min: .12, lost: .9, race: 95, risk: .8, alarm: 2 };
+  let Q = BASE; // the weights in use; value() sets them each time
+
+  /* ---- what a troop is worth, from what it can do right now ---- */
+  /* a dear card is dear for a reason: what it costs counts too, not only its numbers */
+  const PRICE = {}; function worth(b, u) {
+    const c = CARDS[u.k], w = bare(b, u); if (!c || !c.cost || u.k === 'egg' || c.rite || c.kind === 'spell') return w;
+    if (!(u.k in PRICE)) { const f = bare(b, { ...u, hp: c.hp, max: c.hp, dmg: c.dmg, left: c.charges || 0, book: 0, stun: 0 }); PRICE[u.k] = Math.max(.8, Math.min(2.2, Math.pow(c.cost * 1.12 / Math.max(.5, f), .75))); } return w * PRICE[u.k];
+  }
+  function bare(b, u) {
+    const c = card(u), body = .25 * Math.pow(Math.max(0, u.hp), .6), r = Math.max(0, u.hp / u.max);
+    if (u.k === 'rock') return 0; if (u.k === 'wall') return body * Q.wall + u.dmg * .04;
+    if (u.k === 'egg') return .25 * Math.pow(30 * u.age, .6) * r + .72 * u.age * (.5 + .5 * r) + 1.5 + (u.age < 7 ? 1.1 : -1.4);
+    const pw = B.power(b, u), rng = B.reach(b, u), mv = u.move || c.move || 0; let a = .11 * pw * (1 + .22 * (rng - 1)) * (c.kind === 'building' ? .8 : 1 + .12 * (mv - 1)); if (c.siege) a *= .8;
+    if (c.fly) a += .5; if (c.stun || c.all) a += 1; if (c.fire) a += .4; if (c.hook) a += .8; if (c.splash) a += .5; if (c.heal) a += c.fix ? .7 : 1.7; if (u.left) a += u.left * 1.05; if (c.boom) a += 1.5; if (c.slow) a -= .4; if (c.ramp) a += .8;
+    if (u.k === 'digger') a += .7; if (u.k === 'waxhut') a += 3; if (u.k === 'factory') a += .8; if (u.k === 'waxking') a += .8;
+    return a * (.55 + .45 * r) + body;
+  }
+  const bell = h => Q.bell * Math.sqrt(Math.max(0, h) / 100);
+
+  /* ---- ways over the map ---- cost to get from every field to the nearest goal. Walls and rocks cost what it takes to break them, own gates are open */
+  function ways(b, goals, seat, fly) {
+    const M = MAPS[b.map], W = M.w, H = M.h, D = new Float32Array(W * H).fill(999), S = new Float32Array(W * H).fill(-1), hard = new Uint8Array(W * H); for (const [x, y] of M.cells) S[y * W + x] = 1;
+    if (!fly) for (const u of b.units) { const i = u.y * W + u.x; if (u.k === 'wall' || u.k === 'rock' || u.wall) { const mine = u.o >= 0 && !foes(b, u.o, seat); if (u.gate && mine) S[i] = .15; else { S[i] = mine ? 5 : 1 + Math.min(8, u.hp / 20); hard[i] = 1; } } else if (isB(u)) S[i] = 2.5; else if (S[i] === 1) S[i] = 1.35; }
+    let Q = []; for (const [x, y] of goals) { D[y * W + x] = 0; Q.push(y * W + x); }
+    while (Q.length) { const N = []; for (const i of Q) { const x = i % W, y = i / W | 0, d = D[i]; for (let dx = -1; dx < 2; dx++) for (let dy = -1; dy < 2; dy++) { if (!dx && !dy) continue; const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (S[j] < 0) continue; if (dx && dy && hard[y * W + X] && hard[Y * W + x]) continue; const c = d + (d === 0 ? 1 : S[i]) ; if (c < D[j] - .01) { D[j] = c; N.push(j); } } } Q = N; }
+    return (x, y) => D[y * W + x];
+  }
+  /* everything about the situation that stays the same while small ideas are tried */
+  function scene(b, seat) {
+    const own = b.units.find(u => u.k === 'bell' && u.o === seat), bells = b.units.filter(u => u.k === 'bell' && foes(b, u.o, seat)); if (!own || !bells.length) return null;
+    const near = bells.slice().sort((p, q) => far(p, own) - far(q, own) || p.hp - q.hp), focus = near.sort((p, q) => far(p, own) * 6 + p.hp - far(q, own) * 6 - q.hp)[0].o, P = b.players[seat], all = P.hand.concat(P.queue, P.kept || []);
+    const c = { own, focus, bells: bells.map(u => [u.x, u.y]), aim: bells.filter(u => u.o === focus).map(u => [u.x, u.y]), many: bells.length, wells: MAPS[b.map].wells.filter(w => B.homeOf(b, w) < 0), mid: MAPS[b.map].wells.find(w => w[2] === 2), rite: all.includes('anchoron') || b.units.some(u => u.k === 'x'), spells: all.filter(k => CARDS[k] && CARDS[k].kind === 'spell').length };
+    paths(b, seat, c); return c;
+  }
+  function paths(b, seat, c) { c.G = ways(b, c.aim, seat, false); c.F = ways(b, c.aim, seat, true); c.H = ways(b, [[c.own.x, c.own.y]], c.focus, false); if (c.G0 == null) c.G0 = c.F(c.own.x, c.own.y) + 1; return c; }
+
+  /* how many turns until these troops have broken a bell, if nobody stops them: [turns to get there, damage] each, three hits a turn */
+  function clock(hp, l) { l.sort((p, q) => q[1] - p[1]); for (let t = 0; t < 16; t++) { let n = 0, d = 0; for (const a of l) if (a[0] <= t && n < 3) { d += a[1]; n++; } if (d >= hp) return t + hp / d; hp -= d; } return 17 + hp / 20; }
+
+  /* ---- how good a situation is for one player ---- */
+  function value(b, seat, c, care = 1) {
+    Q = c.q || BASE;
+    if (b.winner != null) return b.winner === B.side(b, seat) ? 1e5 : -1e5; if (b.players[seat].out) return -1e5;
+    const mine = [], bad = [], P = b.players[seat]; let v = 0, bellMe = null; const W = new Map();
+    for (const u of b.units) { if (u.o < 0) continue; const enemy = foes(b, u.o, seat), k = enemy ? u.o === c.focus ? 1 : .62 : u.o === seat ? 1 : .7; if (u.k === 'bell') { v += (enemy ? -k : k) * bell(u.hp); if (u.o === seat) bellMe = u; if (enemy) bad.push(u); continue; } const w = worth(b, u); W.set(u, w); v += (enemy ? -k : k) * w; if (enemy) bad.push(u); else if (u.o === seat) mine.push(u); if (u.stun && !isB(u)) v += (enemy ? .3 : -.3) * w * (enemy ? k : 1); }
+    if (!bellMe) return -1e5;
+    // who has the stronger army? The stronger one may take risks and break walls, the weaker one is careful
+    let army = 0, foe = 4; for (const [u, w] of W) if (u.k !== 'wall' && !(isB(u) && u.k !== 'golem') && u.k !== 'digger') { if (u.o === seat) army += w; else if (foes(b, u.o, seat)) foe += u.o === c.focus ? w : w * .5; }
+    const push = Math.max(0, Math.min(1, (army / foe - 1.2) / 1.6)); care *= 1 - .75 * push; c.push = push; if (push) for (const u of bad) if ((u.k === 'wall' || u.wall) && u.o === c.focus) v -= u.hp * .035 * push; for (let i = 0; i < b.players.length; i++) if (foes(b, i, seat) && b.players[i].out && !b.players[i].empty) v += 40;
+    // essence: what one has, and what will come
+    const later = Math.min(8, Math.max(0, (RULES.rounds - b.round) / RULES.every)); v += Math.min(P.essence, 14) * Q.ess + Math.max(0, P.essence - 14) * .4 + B.income(b, seat) * Q.inc * later + (P.shop ? Math.min(3, c.spells) * 2.3 : 0); for (let i = 0; i < b.players.length; i++) if (foes(b, i, seat)) v -= B.income(b, i) * Q.inc * later * Q.foeInc * (i === c.focus ? 1 : .5);
+    if (c.rite && b.turn === seat && [...P.hand, P.kept].includes('anchoron') && b.units.some(u => u.o === seat && u.book)) v += Math.min(15, P.essence) * .7;
+    if (P.kept) v += CARDS[P.kept].cost > P.essence ? .5 + CARDS[P.kept].cost * .16 : .9;
+    // who could hurt whom next turn
+    const hunters = bad.filter(u => !u.stun && u.k !== 'bell' && (B.power(b, u) > 0 || card(u).boom)).map(u => { const q = card(u); return { u, q, d: q.boom || B.power(b, u), r: B.reach(b, u) + (isB(u) ? 0 : u.move || q.move || 0) + (q.boom ? 1 : 0), far: B.reach(b, u) > 1 || q.fly || isB(u) }; });
+    for (const h of hunters) if (!isB(h.u)) { const d = h.q.fly ? far(h.u, bellMe) : c.H(h.u.x, h.u.y); if (d < 11) v -= Q.press * (11 - d) * Math.min(1.6, .4 + h.d / 25); }
+    const danger = hunters.filter(h => !isB(h.u) && far(h.u, bellMe) <= 6);
+    care *= Q.fear; if (care) {
+      const loss = []; for (const u of mine) { if (u.k === 'wall') continue; const q = card(u), l = []; for (const h of hunters) if (gap(h.u, u) <= h.r && !(h.q.siege && !isB(u)) && !(q.fly && !h.far)) l.push(h.d); if (!l.length) continue; l.sort((p, r) => r - p); const d = l[0] + (l[1] || 0) + (l[2] || 0), w = W.get(u); loss.push(l[0] >= u.hp ? w * Q.lost : d >= u.hp ? w * Q.lost * .68 : w * .22 * d / u.max); }
+      loss.sort((p, q) => q - p); loss.forEach((l, i) => { v -= care * l * (i < 2 ? 1 : i < 3 ? .6 : .15); });
+      const l = []; for (const h of hunters) { const path = h.far ? far(h.u, bellMe) : c.H(h.u.x, h.u.y); if (path <= h.r + .4) l.push(h.d); else if (path <= h.r + 3) l.push(h.d * .3); } l.sort((p, q) => q - p); const d = (l[0] || 0) + (l[1] || 0) + (l[2] || 0); if (d) v -= care * ((bell(bellMe.hp) - bell(bellMe.hp - d)) * .75 + (d >= bellMe.hp ? 60 : 0));
+    }
+    // the race: whose bell falls first
+    const goer = (u, D) => { const q = card(u), d = B.power(b, u); return !d || u.k === 'wall' || q.boom ? 0 : isB(u) ? 0 : [Math.max(0, Math.ceil((D(u.x, u.y) - B.reach(b, u)) / Math.max(1, u.move || q.move || 1) - .05)) + (u.stun ? 1 : 0), d]; };
+    const aim = bad.find(u => u.k === 'bell' && u.o === c.focus); if (aim) v += Q.race / (.6 + clock(aim.hp, mine.map(u => goer(u, card(u).fly ? c.F : c.G)).filter(Boolean)));
+    const T = clock(bellMe.hp, bad.filter(u => u.k !== 'bell').map(u => goer(u, card(u).fly ? (x, y) => far({ x, y }, bellMe) : c.H)).filter(Boolean)); v -= Q.race * Q.risk / (.6 + T); const home2 = 1 + Q.alarm / (1 + T);
+    // where the own troops are
+    const home = Math.min(30, c.G0); let front = null; for (const u of mine) if (!isB(u) && B.power(b, u) >= 10 && (!front || c.G(u.x, u.y) < c.G(front.x, front.y))) front = u;
+    { // free essence fields draw the nearest troop
+      const used = new Set(); for (const w of c.wells) { if (b.units.some(t => t.o === seat && t.k !== 'wall' && B.on(t, w[0], w[1]))) continue; let m = 99, z = null; for (const t of mine) if (!isB(t) && !used.has(t) && !B.fieldAt(b, t.x, t.y)) { const d = Math.max(Math.abs(t.x - w[0]), Math.abs(t.y - w[1])) - (t.k === 'digger' ? .5 : 0); if (d < m) { m = d; z = t; } } if (z && m < 8) { used.add(z); v += w[2] * Q.well * (1 - m / 8) * Math.min(1, later / 3); } } }
+    for (const u of mine) {
+      if (isB(u)) continue; const q = card(u), pw = B.power(b, u); if (B.fieldAt(b, u.x, u.y)) { v += u.k === 'digger' ? .8 : .1; if (u.k === 'digger') continue; }
+      if (u.k === 'digger') { let m = 99; for (const w of c.wells) if (!mine.some(t => t !== u && B.on(t, w[0], w[1]))) m = Math.min(m, far(u, { x: w[0], y: w[1] })); v += (5 - Math.min(m, 12)) * .6; continue; }
+      if (u.book && u.k !== 'anchoron' && c.rite && c.mid) { v += 6 - Math.min(12, far(u, { x: c.mid[0], y: c.mid[1] })) * .7; continue; }
+      if (q.heal || u.left && !pw || u.k === 'waxking') { if (front) v += 1 - Math.min(10, Math.abs(far(u, front) - (q.heal ? 2 : 1))) * .3; continue; }
+      const G = Math.min(30, q.fly ? c.F(u.x, u.y) : c.G(u.x, u.y)), k = Math.min(1.7, .55 + pw / 24) * Q.march * (1 + push); let s = (home - G) * k;
+      if (danger.length && !q.siege) { let m = 99; for (const h of danger) m = Math.min(m, far(u, h.u)); if (m < 9) s = Math.max(s, (8 - m) * Q.guard * home2 * Math.min(1.5, .6 + pw / 25)); } v += s;
+    }
+    // hits that are still possible this turn
+    if (b.turn === seat && B.actsLeft(b) >= 0) {
+      const g = []; for (const u of mine) { if (u.stun || u.k === 'wall' || B.hitsLeft(b, u) <= 0) continue; const q = card(u); let best = 0; if (q.boom) { for (const t of B.targets(b, u)) best += gain(b, t, q.boom, W, c); best -= W.get(u); } else { const d = q.heal || B.power(b, u); if (!d) continue; for (const t of B.targets(b, u)) { const s = q.heal ? Math.min(d, t.max - t.hp) * .055 : gain(b, t, d, W, c); if (s > best) best = s; } } if (best > 0) g.push([best, u.id in b.struck]); }
+      let n = B.actsLeft(b); g.sort((p, q) => q[0] - p[0]); for (const [s, free] of g) if (free || n-- > 0) v += s * Q.hit;
+    }
+    return v;
+  }
+  const gain = (b, t, d, W, c) => { if (t.k === 'rock') return .05; const k = t.o === c.focus ? 1 : .62; if (t.k === 'bell') return k * (d >= t.hp ? 200 : bell(t.hp) - bell(t.hp - d)); const w = W.get(t) || 0; return ((t.k === 'wall' || t.wall) && c.push ? Math.min(d, t.hp) * .035 * c.push : 0) + k * (d >= t.hp ? w + .3 : w * .5 * d / t.max); };
+
+  /* ---- ideas ---- everything it could do now; long lists are cut down to the fields that make sense */
+  function ideas(b, seat, c, board) {
+    const P = b.players[seat], out = [], mine = b.units.filter(u => u.o === seat), bad = b.units.filter(u => u.o >= 0 && foes(b, u.o, seat) && u.k !== 'bell'), men = bad.filter(u => !isB(u)), E = P.essence, add = (p, m) => out.push([p, m]);
+    const xy = a => ({ x: a[0], y: a[1] }), toBad = a => { let m = 99; for (const u of men) m = Math.min(m, far(u, xy(a))); return m; }, pick = (l, ...by) => { const s = new Map(); for (const [n, f] of by) for (const a of l.map(a => [f(a), a]).sort((p, q) => p[0] - q[0]).slice(0, n)) s.set(a[1].join(), a[1]); return [...s.values()]; }, wellFar = a => { let m = 99; for (const w of c.wells) if (!mine.some(t => B.on(t, w[0], w[1]))) m = Math.min(m, far(xy(a), xy(w))); return m; };
+    for (const u of mine) {
+      if (u.stun) continue; const q = card(u);
+      if (u.k === 'egg' && (u.age >= 6 || u.age >= 3 && (u.hp < u.max || men.some(t => far(t, u) <= 2)))) add(5, { a: 'hatch', id: u.id });
+      if (B.targets(b, u).length) { if (q.boom) add(9, { a: 'hit', id: u.id }); else for (const t of B.targets(b, u)) if (t.k !== 'rock' || c.G(u.x, u.y) < 40) add(t.k === 'bell' ? 10 : t.k === 'rock' ? 1 : 8, { a: 'hit', id: u.id, to: t.id }); }
+      if (isB(u)) continue;
+      for (const k of B.boosts(u)) for (const t of B.buffable(b, u, k).sort((p, r) => worth(b, r) - worth(b, p)).slice(0, 4)) add(6, { a: 'buff', id: u.id, to: t.id, kind: k });
+      for (const t of B.ridable(b, u)) add(5, { a: 'ride', id: u.id, to: t.id });
+      if (q.hook) for (const way of ['pull', 'jump']) for (const [t] of B.hooks(b, u, way).slice(0, 6)) if (t.k !== 'rock') add(4, { a: 'hook', id: u.id, to: t.id, way });
+      const m = [...B.moves(b, u).values()].map(p => p[p.length - 1]), D = q.fly ? c.F : c.G; for (const a of m.length > 10 ? pick(m, [4, a => D(a[0], a[1])], [3, toBad], [2, a => -toBad(a)], [2, wellFar]) : m) add(7, { a: 'move', id: u.id, x: a[0], y: a[1] });
+    }
+    if (board) return out.sort((p, q) => q[0] - p[0]).map(p => p[1]);
+    if (!P.shop && E >= RULES.shop && c.spells) add(3, { a: 'shop' });
+    [0, 1, 2, 3].forEach(i => {
+      const k = B.held(P, i), q = CARDS[k]; if (!q) return; if (i < 3 && !P.kept && E >= RULES.keep && (q.cost > E && q.cost >= 5 || k === 'anchoron')) add(1, { a: 'keep', i });
+      if (q.cost > E || q.kind === 'spell' && !P.shop) return; const L = B.placeable(b, seat, k); if (!L.length) return; const go = (a, z) => add(6, { a: 'card', i, x: a[0], y: a[1], ...z });
+      if (k === 'book' || q.rite || q.home) return L.slice(0, 8).forEach(a => go(a));
+      if (q.kind === 'spell') { const good = k === 'heal' ? mine.filter(u => !isB(u) && u.hp < u.max) : k === 'quake' ? bad.filter(isB) : k === 'tornado' ? men : bad; if (!good.length || k === 'tornado' && good.length < 2) return; const S = new Map(); for (const u of good) for (const rot of q.w !== q.h ? [false, true] : [false]) for (let dx = -1; dx < 2; dx++) for (let dy = -1; dy < 2; dy++) { if (q.w * q.h === 1 && (dx || dy)) continue; const x = u.x + dx, y = u.y + dy, id = x + ',' + y + rot; if (S.has(id) || !MAPS[b.map].has.has(x + ',' + y)) continue; const A = B.area(b, k, x, y, rot); let s = 0; for (const t of good) if (A.some(z => B.on(t, z[0], z[1]))) s += k === 'heal' ? Math.min(20, t.max - t.hp) / 10 : worth(b, t); S.set(id, [s, x, y, rot]); } return [...S.values()].sort((p, r) => r[0] - p[0]).slice(0, 4).forEach(s => go([s[1], s[2]], s[3] ? { rot: true } : {})); }
+      if (q.out) return pick(L, [3, a => far(c.own, xy(a)) - Math.min(6, toBad(a))], [2, a => -toBad(a) + far(c.own, xy(a)) * .3]).forEach(a => go(a));
+      const spots = q.kind === 'building' ? pick(L, [3, a => { const w = B.at(b, a[0], a[1]); return w && w.k === 'wall' ? -w.tier * 2 + toBad(a) * .3 : 9; }], [2, a => B.at(b, a[0], a[1]) && !isB(B.at(b, a[0], a[1])) ? 0 : 5], [3, a => c.G(a[0], a[1])], [2, a => far(c.own, xy(a))], [2, toBad]) : pick(L, [4, a => q.fly ? c.F(a[0], a[1]) : c.G(a[0], a[1])], [3, toBad], [k === 'digger' ? 4 : 1, wellFar], [2, a => far(c.own, xy(a)) + a[0] * .01]);
+      for (const a of spots) { const w = B.at(b, a[0], a[1]); if (w && !isB(w)) { const s = B.asides(b, a[0], a[1]).sort((p, r) => toBad(r) - toBad(p) || c.G(p[0], p[1]) - c.G(r[0], r[1])); for (const z of [s[0], s[s.length - 1]]) if (z) go(a, { px: z[0], py: z[1] }); } else go(a); }
+    });
+    // walls where somebody comes near, gates where the own troops stand in front of their own wall
+    const soon = men.filter(u => far(u, c.own) <= 8 && B.power(b, u) > 0); if (E >= 1 && soon.length) { for (const a of pick(B.placeable(b, seat, 'wall'), [5, a => toBad(a) + far(c.own, xy(a)) * .6], [2, a => far(c.own, xy(a))])) for (const lv of [1, 2, 3]) if (B.wallCost(0, lv) <= Math.min(E, 4)) add(2, { a: 'wall', x: a[0], y: a[1], lv }); for (const u of mine) if ((u.tier || u.wall) && (u.tier || u.wall) < 4 && WALLS[(u.tier || u.wall) + 1].cost <= E && toBad([u.x, u.y]) <= 3) add(2, { a: 'up', id: u.id }); }
+    if (E >= RULES.gate) for (const u of mine) if ((u.k === 'wall' || u.wall) && !u.gate && mine.some(t => !isB(t) && !card(t).fly && B.power(b, t) > 0 && far(t, u) <= 1)) add(1, { a: 'gate', id: u.id });
+    return out.sort((p, q) => q[0] - p[0]).map(p => p[1]);
+  }
+
+  /* ---- levels ---- slip: how far off its judgement can be; care: how much it thinks about the answer of the others */
+  const SKILL = { easy: { slip: 2.6, care: .15, acts: 1, cards: 1, blind: .25, plans: 1 }, normal: { slip: .8, care: .6, acts: 3, cards: 4, blind: .12, plans: 1 }, hard: { slip: 0, care: 1, acts: 3, cards: 99, blind: 0, plans: 6, deep: 2 } };
+  /* one decision, bit by bit: gives a chance to pause after every idea. Result: { m: command, lead: how clear the decision was } */
+  function* search(b, seat, skill, played, q, board) {
+    const c = scene(b, seat), end = { m: { a: 'end' }, lead: 9 }; if (!c) return end; c.q = q; const care = board ? 0 : skill.care, base = value(b, seat, c, care), all = [];
+    const P = b.players[seat], extra = board ? null : wish(b, seat, c);
+    for (const m of ideas(b, seat, c, board)) {
+      if ((m.a === 'card' || m.a === 'wall' || m.a === 'up' || m.a === 'shop') && played >= skill.cards) continue; if ((m.a === 'hit' || m.a === 'move' || m.a === 'hook' || m.a === 'ride') && b.acts >= skill.acts && !(m.id in (m.a === 'move' ? b.moved : b.struck))) continue; if (skill.blind && Math.random() < skill.blind && m.a !== 'hit') continue;
+      let plus = 0; if (extra) { const k = m.a === 'card' ? B.held(P, m.i) : '', cost = m.a === 'card' ? CARDS[k].cost : m.a === 'wall' ? B.wallCost(0, m.lv) : m.a === 'shop' ? RULES.shop : 0; if (cost && (k !== extra.goal || extra.shop) && !(m.a === 'shop' && extra.shop) && P.essence - cost < extra.keep) continue; if (k) plus = (k === extra.goal ? .3 : 0) * cost + extra.fond(k); if (m.a === 'shop') plus = extra.shop ? 3 : c.spells > 1 ? 1 : 0; }
+      const t = copy(b); if (B.act(t, seat, m)) { yield; continue; } let k = c; const goal = m.a === 'hit' && m.to != null && B.get(b, m.to); if (goal && (goal.k === 'wall' || goal.k === 'rock' || goal.wall) || !board && (m.a === 'wall' || m.a === 'gate' || m.a === 'card' && (DEFENCE.has(B.held(b.players[seat], m.i)) || CARDS[B.held(b.players[seat], m.i)].kind === 'spell'))) k = paths(t, seat, { ...c }); let v = value(t, seat, k, care) - base + plus; if (skill.slip) v += (Math.random() + Math.random() - 1) * skill.slip; all.push([v, m, plus]); yield;
+    }
+    all.sort((p, q) => q[0] - p[0]); const best = all[0]; if (!best || best[0] < q.min) return { ...end, lead: best ? q.min - best[0] : 9 };
+    const other = all.find(a => a[1].id !== best[1].id || a[1].a !== best[1].a || a[1].i !== best[1].i); return { m: best[1], plus: best[2], lead: other ? best[0] - other[0] : 9 };
+  }
+  /* what it saves its essence for: the dearest useful card it holds, as long as nobody is about to break its bell */
+  function wish(b, seat, c) {
+    const P = b.players[seat], own = c.own, held = [0, 1, 2, 3].map(i => B.held(P, i)).filter(Boolean), mine = b.units.filter(u => u.o === seat && !isB(u)), calm = !b.units.some(u => foes(b, u.o, seat) && u.o >= 0 && !isB(u) && B.power(b, u) && far(u, own) <= 4), book = mine.some(u => u.book), inc = B.income(b, seat);
+    const towers = b.units.filter(u => u.o === seat && DEFENCE.has(u.k) && u.k !== 'wall' && B.power(b, u)).length;
+    let goal = null, best = 4; for (const k of held) { const q = CARDS[k]; if (q.rite && !book || k === 'book' && (book || !mine.some(u => u.k !== 'digger')) || q.home && mine.length < 2 || q.kind === 'spell' && k !== 'book' && !P.shop) continue; const cost = q.cost + (k === 'book' && !P.shop ? RULES.shop : 0); if (cost > best && (cost <= 8 || c.rite && (q.rite || k === 'book') || q.home && inc >= 4)) { best = cost; goal = k; } }
+    if (goal && !book && c.rite && held.includes('book')) goal = 'book'; const need = goal ? CARDS[goal].cost : 0, few = mine.length < 2, shop = !P.shop && !few && (goal === 'book' || c.spells > 1 && b.round > 3), save = (goal || shop) && calm && !few;
+    return { goal, keep: save ? Math.max(0, (shop ? RULES.shop : need) - (!shop && need > 8 ? 0 : inc)) : 0, shop, fond: k => { const q = CARDS[k]; if (DEFENCE.has(k) && q.dmg) return q.cost * (towers ? towers > 1 ? 0 : .5 : 1.05); return q.kind === 'spell' ? k === 'book' ? 3 : q.cost * .3 : (q.kind === 'building' || q.heal || q.charges || q.home || q.slow ? .45 : 0) * q.cost; } };
+  }
+  /* a whole turn: it makes up several plans with different moods, plays the answer of the others with the troops they have on the map, and keeps the plan that stands best after that */
+  const MOODS = [{}, { fear: .3, march: 2, guard: .6 }, { fear: 1.7, march: .5, guard: 1.5 }, { ess: 1.9, inc: 1.3 }, { ess: .6, well: 1.8, press: 2 }, { bell: 1.8, march: 1.5, fear: .6 }];
+  const mood = o => { const q = { ...BASE }; for (const k in o) q[k] *= o[k]; return q; }, FULL = { slip: 0, care: 0, acts: 3, cards: 0, blind: 0 };
+  function* turn(b, seat, skill = SKILL.hard, late = () => false) {
+    let top = null; const seen = new Set();
+    for (const o of MOODS.slice(0, skill.plans)) {
+      if (top && late()) break;
+      const t = copy(b), q = mood(o), list = []; let played = 0, plus = 0;
+      for (let n = 0; n < 24 && t.winner == null; n++) { const r = yield* search(t, seat, skill, played, q); if (r.m.a === 'end') { list.push(r); break; } if (r.m.a === 'card') r.cost = CARDS[B.held(t.players[seat], r.m.i)].cost; if (['card', 'wall', 'up', 'shop'].includes(r.m.a)) played++; if (B.act(t, seat, r.m)) break; list.push(r); plus += r.plus || 0; }
+      if (skill.plans < 2 || t.winner != null) return list; const key = JSON.stringify(list.map(r => r.m)); if (seen.has(key)) continue; seen.add(key);
+      B.act(t, seat, { a: 'end' }); let left = skill.deep || 1;
+      for (let n = 0; n < 90 && t.winner == null; n++) { const i = t.turn; if (i === seat && !--left) break; for (let h = 0; h < 12 && t.winner == null && t.turn === i; h++) { const r = yield* search(t, i, FULL, 0, BASE, true); if (B.act(t, i, r.m)) B.act(t, i, { a: 'end' }); t.events = []; } if (t.winner == null && t.turn === i) B.act(t, i, { a: 'end' }); }
+      const c = scene(t, seat), v = c || t.winner != null ? value(t, seat, c || {}, .5) + plus : -1e5; if (!top || v > top.v + .05) top = { v, list }; yield;
+    }
+    return top.list;
+  }
+  const run = g => { for (;;) { const r = g.next(); if (r.done) return r.value; } }, plan = (b, seat, skill) => run(turn(b, seat, skill));
+
+  /* ---- time ---- how long a person would look before doing this, in ms. what: the decision, was: the command before it, share: 1 with much time on the clock, less with little */
+  function pause(b, what, was, share, rnd = Math.random) {
+    const m = what.m, r = (a, z) => a + rnd() * (z - a); let ms;
+    if (!was) ms = r(1500, 3300) + Math.min(1500, b.units.filter(u => !isB(u)).length * 90); // first a look at what has changed
+    else if (m.a === 'end') ms = r(500, 1400);
+    else if ((m.a === 'hit' || m.a === 'move') && m.id === was.id) ms = r(450, 1100); // this was planned together
+    else ms = r(900, 2100);
+    if (m.a !== 'end') { if (what.lead < .5) ms += r(600, 2600); else if (what.lead < 1.5) ms += r(0, 1200); if (what.cost >= 5) ms += r(500, 1700); if (rnd() < .07) ms += r(2000, 4500); }
+    return ms * share;
+  }
+  /* how much of that time it takes when its clock says: left ms for the rest of the battle (null: no clock) */
+  const share = (b, left) => left == null ? 1 : Math.max(.06, Math.min(1, (left / Math.max(14, 50 - b.round) - 4500) / 8500)); // about 4.5 s of a turn go by while troops walk and shoot
+  const api = { Q: BASE, MOODS, deck, plan, turn, search, share, run, value, scene, ideas, pause, SKILL, IDEAS, worth }; B.think = (b, seat, save) => run(search(b, seat, { ...SKILL.hard, cards: save ? 0 : 99 }, 0, BASE)).m;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWBot = api;
+})(typeof self !== 'undefined' ? self : this);

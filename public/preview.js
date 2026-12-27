@@ -8,7 +8,7 @@ window.MWPreview = got => {
     const later = (ms, msg) => { busy[id] = 1; setTimeout(() => { busy[id] = 0; hub.handle(id, msg); setTimeout(() => react(id, last[id]), 60); }, ms + Math.random() * 900); };
     if (m.invites.length) return later(1100, { type: 'answer', code: m.invites[0].code, yes: true });
     const mine = m.room && m.room.slots.find(s => s && s.id === id), withYou = m.room && (m.room.slots.some(s => s && s.id === 'you') || !!m.room.gm && m.room.gm.id === 'you');
-    const w = m.room && m.room.war; if (withYou && w && w.winner == null && w.turn === w.seat) { const cmd = MWB.think(w, w.seat, z.cards >= 2); if (['card', 'wall', 'up', 'shop'].includes(cmd.a)) z.cards++; return later(Math.max(0, z.free - Date.now()) + 900, { type: 'play', cmd }); }
+    const w = m.room && m.room.war; if (withYou && w && w.winner == null && w.turn === w.seat) { const cmd = MWB.think(hub.rooms.get(hub.players.get(id).room).war, w.seat, z.cards >= 2); if (['card', 'wall', 'up', 'shop'].includes(cmd.a)) z.cards++; return later(Math.max(0, z.free - Date.now()) + 900, { type: 'play', cmd }); }
     if (withYou && m.room.phase === 'waiting' && !mine.ready) later(1800, { type: 'ready' });
   }, hub = new MW.Hub(react);
   const say = (i, m) => hub.handle('ex' + i, m);
