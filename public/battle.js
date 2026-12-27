@@ -50,8 +50,8 @@
     colossus: T('Wax Colossus', 6, 80, 15, { wax: 1, text: 'Leaves a Wax Soldier behind when it falls.' }),
     mountain: T('Mountain Giant', 6, 150, 30, { siege: true }),
     book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 30 life, 10 damage and 1 range. Works once per troop.' }),
-    egg: B('Ancient Egg', 6, 30, 0, { out: true, text: 'Only stands outside of the bases. Hatch it whenever you want. Every essence round, up to 6, makes the Ancient Dragon one field longer, with 30 more life and 5 more damage.' }),
-    ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, text: 'Crawls like a snake and attacks only from its head.' }),
+    egg: B('Ancient Egg', 6, 30, 0, { out: true, text: 'Grows every essence round, up to 7 fields. Hatch it when you want. Only stands outside of the bases.' }),
+    ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, low: true, noBook: true, text: 'Crawls like a snake and attacks only from its head.' }),
     sin: B('Tower of Sin', 7, 40, 15, { range: 2, splash: 5, text: '5 damage around its target. Range 4 on an essence field.' }),
     black: T('Black Knight', 7, 55, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim.' }),
     golem: T('Golem', 10, 400, 25, { siege: true, home: true, text: 'Can only be placed right next to your own bell.' }),
@@ -145,7 +145,10 @@
   const DIR8 = DIR.concat([[1, 1], [1, -1], [-1, 1], [-1, -1]]), isWall = (b, x, y) => { const u = at(b, x, y); return !!u && (u.k === 'wall' || u.k === 'rock' || !!u.wall); }, shut = (b, x, y, dx, dy) => !!(dx && dy) && isWall(b, x + dx, y) && isWall(b, x, y + dy);
   /* range is a circle, so it also counts at a slant: 1 = all eight fields around, 2 = up to two fields away ... */
   const near = (b, f, t, r, fly) => t.body ? cells(t).some(c => near1(b, f, { x: c[0], y: c[1] }, r, fly)) : near1(b, f, t, r, fly);
-  const near1 = (b, f, t, r, fly) => { const x = f.x - t.x, y = f.y - t.y; return x * x + y * y <= (r + .5) * (r + .5) && !(r === 1 && !fly && shut(b, f.x, f.y, -x, -y)); };
+  /* the Ancient Dragon lies on the ground: walls, towers on walls and rocks stop its fire. It has to see its target in a straight line */
+  const solid = (b, x, y) => { const w = at(b, x, y); return !!w && (w.k === 'wall' || w.k === 'rock' || !!w.wall); };
+  const sees = (b, f, t) => { const X = t.x - f.x, Y = t.y - f.y, n = Math.max(Math.abs(X), Math.abs(Y)) * 10; for (let i = 1; i < n; i++) { const px = X * i / n, py = Y * i / n, x = Math.round(px), y = Math.round(py); if (Math.abs(Math.abs(px - Math.floor(px)) - .5) < .001 && Math.abs(Math.abs(py - Math.floor(py)) - .5) < .001) { if (solid(b, f.x + Math.floor(px), f.y + Math.ceil(py)) && solid(b, f.x + Math.ceil(px), f.y + Math.floor(py))) return false; continue; } if ((x || y) && (x !== X || y !== Y) && solid(b, f.x + x, f.y + y)) return false; } return true; };
+  const near1 = (b, f, t, r, fly) => { if (f.k === 'ancient' && !sees(b, f, t)) return false; const x = f.x - t.x, y = f.y - t.y; return x * x + y * y <= (r + .5) * (r + .5) && !(r === 1 && !fly && shut(b, f.x, f.y, -x, -y)); };
   const stepsLeft = (b, u) => b.mover && b.mover !== u.id ? 0 : speed(b, u) - b.steps, hitsLeft = (b, u) => b.hitter && b.hitter !== u.id ? 0 : (card(u).hits || 1) - b.hits;
   /* fields one passes without using a step: the own side's gates, and every wall for flying troops. Nobody can stop there */
   const passes = (b, u, w) => !!w && (card(u).fly ? w.k === 'wall' || w.k === 'rock' || !!w.wall : !!w.gate && !foes(b, w.o, u.o));
@@ -179,7 +182,7 @@
     if (k === 'wall') { // own wall zone, plus the 8 fields around every essence field one of your troops stands on
       const out = new Map(M.seats[seat].wall.map(c => [c.join(), c])); for (const [wx, wy] of M.wells) { const u = at(b, wx, wy); if (!u || u.o !== seat || u.k === 'wall' || u.k === 'bell') continue; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const c = [wx + i, wy + j]; if ((i || j) && M.has.has(c.join())) out.set(c.join(), c); } }
       return [...out.values()].filter(([x, y]) => !at(b, x, y));
-    } if (k === 'book') return b.units.filter(u => !foes(b, u.o, seat) && !isB(u) && !u.book && !safe(b, seat, u.x, u.y)).map(u => [u.x, u.y]);
+    } if (k === 'book') return b.units.filter(u => !foes(b, u.o, seat) && !isB(u) && !u.book && !card(u).noBook && !safe(b, seat, u.x, u.y)).map(u => [u.x, u.y]);
     if (CARDS[k].rite) return b.units.filter(u => u.o === seat && !isB(u) && !card(u).rite && u.book && middle(b, u.x, u.y)).map(u => [u.x, u.y]);
     if (CARDS[k].kind === 'spell') return M.cells.filter(c => !safe(b, seat, c[0], c[1]));
     if (CARDS[k].out) return M.cells.filter(([x, y]) => !M.seats.some(s => s.has.has(x + ',' + y)) && !wellAt(b, x, y) && !at(b, x, y)); // the egg lies unprotected outside
@@ -258,7 +261,7 @@
     const c = card(w); if (c.fire) { const F = line(b, w, l[0]), e = F[F.length - 1][1]; ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, w.dmg, null, z)); return; } let froze = !c.all; for (const t of c.all ? l : [l[0]]) { if (!b.units.includes(t)) continue; const z = spot(w, t); ev(b, 'shot', { id: w.id, k: w.k, x: w.x, y: w.y, tx: z[0], ty: z[1] }); const by = c.splash ? b.units.filter(v => v !== t && v.k !== 'rock' && foes(b, v.o, w.o) && cells(v).some(q => Math.max(Math.abs(q[0] - z[0]), Math.abs(q[1] - z[1])) <= 1)) : []; const dead = hurt(b, t, w.dmg, null, z); if (!dead && !froze && !isB(t)) { froze = true; t.stun = b.turn === t.o ? 2 : 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } by.forEach(v => b.units.includes(v) && hurt(b, v, c.splash, null)); }
   }
   /* fire does not stop at the first one: every enemy on the straight line through the target burns too, as far as the fire reaches */
-  const line = (b, u, t) => { const z = spot(u, t), L = Math.hypot(z[0] - u.x, z[1] - u.y) || 1, X = (z[0] - u.x) / L, Y = (z[1] - u.y) / L, dep = c => (c[0] - u.x) * X + (c[1] - u.y) * Y, on = v => cells(v).filter(c => dep(c) > .3 && Math.abs((c[0] - u.x) * Y - (c[1] - u.y) * X) < .4 && near(b, u, { x: c[0], y: c[1] }, reach(b, u), card(u).fly)).sort((p, q) => dep(p) - dep(q))[0]; return [[t, z]].concat(b.units.filter(v => v !== t && v.k !== 'rock' && canHit(b, u, v)).map(v => [v, on(v)]).filter(p => p[1])).sort((p, q) => dep(p[1]) - dep(q[1])); };
+  const line = (b, u, t) => { const z = spot(u, cells(t).length > 1 ? { x: t.x, y: t.y, body: null, ...(q => q.length ? { x: q[0][0], y: q[0][1], body: q.slice(1) } : {})(cells(t).filter(c => near(b, u, { x: c[0], y: c[1] }, reach(b, u), card(u).fly))) } : t), L = Math.hypot(z[0] - u.x, z[1] - u.y) || 1, X = (z[0] - u.x) / L, Y = (z[1] - u.y) / L, dep = c => (c[0] - u.x) * X + (c[1] - u.y) * Y, on = v => cells(v).filter(c => dep(c) > .3 && Math.abs((c[0] - u.x) * Y - (c[1] - u.y) * X) < .4 && near(b, u, { x: c[0], y: c[1] }, reach(b, u), card(u).fly)).sort((p, q) => dep(p) - dep(q))[0]; return [[t, z]].concat(b.units.filter(v => v !== t && v.k !== 'rock' && canHit(b, u, v)).map(v => [v, on(v)]).filter(p => p[1])).sort((p, q) => dep(p[1]) - dep(q[1])); };
   function guard(b, u) {
     if (!u || isB(u)) return; for (const w of b.units.filter(w => isB(w) && w.dmg > 0 && !tired(w) && !w.stun && foes(b, w.o, u.o))) { if (b.winner != null || !b.units.includes(u)) return; if (!b.units.includes(w) || !inReach(b, w, u)) continue; tire(w); fire(b, w, [u].concat(card(w).all ? b.units.filter(t => t !== u && !isB(t) && inReach(b, w, t)) : [])); }
   }
@@ -329,6 +332,6 @@
     return { a: 'end' };
   }
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, think, view, okDeck, at, get, isB, wellAt };
+  const api = { sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, think, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);
