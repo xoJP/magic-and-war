@@ -62,7 +62,7 @@
     ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, low: true, noBook: true, text: 'Crawls like a snake and attacks only from its head.' }),
     sin: B('Tower of Sin', 7, 40, 15, { range: 2, splash: 5, text: '5 damage around its target. Range 4 on an essence field.' }),
     black: T('Black Knight', 7, 55, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim, up to 50 life in total.' }),
-    golem: T('Golem', 10, 250, 25, { siege: true, home: true, shove: true, text: 'Pushes troops out of its way. Can only be placed right next to your own bell.' }),
+    golem: T('Golem', 8, 250, 25, { siege: true, home: true, shove: true, text: 'Pushes troops out of its way. Can only be placed right next to your own bell.' }),
     anchoron: T('Anchoron', 15, 200, 30, { fire: true, move: 0, range: 0, air: true, rite: true, noBook: true, text: 'Rises from your troop with the Book of Anchoron on the middle essence field. Adds its life and damage, and takes its steps and range.' })
   };
   /* who belongs to what, and who is safe from what (chosen by JP, 27.12.2026) */
