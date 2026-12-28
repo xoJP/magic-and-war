@@ -38,9 +38,9 @@
   }
 
   /* the weights of its judgement; found by letting many versions play against each other */
-  const BASE = { ess: .65, inc: .7, foeInc: .55, wall: .22, march: .45, press: .25, fear: 1, hit: .84, well: 3.2, guard: .42, bell: 45, min: .12, lost: .9, race: 95, risk: .8, alarm: 2, keepW: 1.2, holdG: 0, back: 0, deny: 0, counter: 0, cycle: 0 };
+  const BASE = { ess: .65, inc: .7, foeInc: .55, wall: .22, march: .45, press: .25, fear: 1, hit: .84, well: 3.2, guard: .42, bell: 45, min: .12, lost: .9, race: 95, risk: .8, alarm: 2, keepW: 1.2, holdG: 0, back: 0, deny: 0, counter: 0, cycle: 0, pushAt: 1.2, pushDiv: 1.6, late: 0 };
   /* the weights of the Master level: it hunts the backline and the essence of the others, picks cards that answer what stands on the map and plays through its deck to the cards it needs */
-  const MQ = { ...BASE };
+  const MQ = { ...BASE }, MQB = { ...BASE, pushAt: 1.05, pushDiv: .9, late: 1 }; // MQB: on the big maps (two against two, three, four players) it attacks earlier and the longer it lasts the more it presses, or the bots wait for ever
   let Q = BASE; // the weights in use; value() sets them each time
 
   /* ---- what a troop is worth, from what it can do right now ---- */
@@ -90,7 +90,7 @@
     if (!bellMe) return -1e5;
     // who has the stronger army? The stronger one may take risks and break walls, the weaker one is careful
     let army = 0, foe = 4; for (const [u, w] of W) if (u.k !== 'wall' && !(isB(u) && u.k !== 'golem') && u.k !== 'digger') { if (u.o === seat) army += w; else if (foes(b, u.o, seat)) foe += !foes(b, u.o, c.focus) ? w : w * .5; }
-    const push = Math.max(0, Math.min(1, (army / foe - 1.2) / 1.6)); care *= 1 - .75 * push; c.push = push; if (push) for (const u of bad) if ((u.k === 'wall' || u.wall) && !foes(b, u.o, c.focus)) v -= u.hp * .035 * push; for (let i = 0; i < b.players.length; i++) if (foes(b, i, seat) && b.players[i].out && !b.players[i].empty) v += 40;
+    const push = Math.max(0, Math.min(1, (army / foe - Q.pushAt) / Q.pushDiv)); care *= 1 - .75 * push; c.push = push; if (push) for (const u of bad) if ((u.k === 'wall' || u.wall) && !foes(b, u.o, c.focus)) v -= u.hp * .035 * push; for (let i = 0; i < b.players.length; i++) if (foes(b, i, seat) && b.players[i].out && !b.players[i].empty) v += 40;
     // essence: what one has, and what will come
     const later = Math.min(8, Math.max(0, (RULES.rounds - b.round) / RULES.every)); v += Math.min(P.essence, 14) * Q.ess + Math.max(0, P.essence - 14) * .4 + B.income(b, seat) * Q.inc * later + (P.shop ? Math.min(3, c.spells) * 2.3 : 0); for (let i = 0; i < b.players.length; i++) if (foes(b, i, seat)) v -= B.income(b, i) * Q.inc * later * Q.foeInc * (!foes(b, i, c.focus) ? 1 : .5);
     if (Q.cycle && P.queue) { const need = k => CARDS[k] ? .35 + .5 * Math.min(1, counter(k, c) / 2) + (CARDS[k].cost <= P.essence + B.income(b, seat) ? .3 : 0) : 0; v += Q.cycle * (need(P.queue[0]) + .6 * need(P.queue[1]) + .35 * need(P.queue[2])); }
@@ -121,7 +121,7 @@
       if (u.k === 'digger') { let m = 99; for (const w of c.wells) if (!mine.some(t => t !== u && B.on(t, w[0], w[1]))) m = Math.min(m, far(u, { x: w[0], y: w[1] })); v += (5 - Math.min(m, 12)) * .6; continue; }
       if (u.book && u.k !== 'anchoron' && c.rite && c.mid) { v += 6 - Math.min(12, far(u, { x: c.mid[0], y: c.mid[1] })) * .7; continue; }
       if (q.heal || u.left && !pw || u.k === 'waxking' || u.k === 'necro') { if (front) v += 1 - Math.min(10, Math.abs(far(u, front) - (q.heal ? 2 : 1))) * .3; continue; }
-      const G = Math.min(30, q.fly ? c.F(u.x, u.y) : c.G(u.x, u.y)), k = Math.min(1.7, .55 + pw / 24) * Q.march * (1 + push); let s = (home - G) * k;
+      const G = Math.min(30, q.fly ? c.F(u.x, u.y) : c.G(u.x, u.y)), k = Math.min(1.7, .55 + pw / 24) * Q.march * (1 + push + Q.late * Math.min(2, b.round / 30)); let s = (home - G) * k;
       if (danger.length && !q.siege) { let m = 99; for (const h of danger) m = Math.min(m, far(u, h.u)); if (m < 9) s = Math.max(s, (8 - m) * Q.guard * home2 * Math.min(1.5, .6 + pw / 25)); } if (raid.length && !q.siege) { let m = 99; for (const e of raid) m = Math.min(m, far(u, e)); if (m < 6) s += (6 - m) * Q.holdG * Math.min(1.5, .6 + pw / 25); } v += s;
     }
     // hits that are still possible this turn
@@ -173,7 +173,7 @@
 
   /* ---- levels ---- slip: how far off its judgement can be; care: how much it thinks about the answer of the others */
   const SKILL = { easy: { slip: 2.6, care: .15, acts: 1, cards: 1, blind: .25, plans: 1 }, normal: { slip: 1.3, care: .5, acts: 3, cards: 2, blind: .2, plans: 1 }, hard: { slip: 0, care: 1, acts: 3, cards: 99, blind: 0, plans: 6, deep: 2 },
-    master: { slip: 0, care: 1, acts: 3, cards: 99, blind: 0, plans: 9, deep: 3, time: 9000, base: MQ, moods: 'master' } };
+    master: { slip: 0, care: 1, acts: 3, cards: 99, blind: 0, plans: 9, deep: 3, time: 9000, base: MQ, big: MQB, moods: 'master' } };
   /* one decision, bit by bit: gives a chance to pause after every idea. Result: { m: command, lead: how clear the decision was } */
   function* search(b, seat, skill, played, q, board) {
     const c = scene(b, seat), end = { m: { a: 'end' }, lead: 9 }; if (!c) return end; c.q = q; const care = board ? 0 : skill.care, base = value(b, seat, c, care), all = [];
@@ -204,7 +204,7 @@
     let top = null; const seen = new Set();
     for (const o of (skill.moods ? MOODS_M : MOODS).slice(0, skill.plans)) {
       if (top && late()) break;
-      const t = copy(b), q = mood(o, skill.base), list = []; let played = 0, plus = 0;
+      const t = copy(b), q = mood(o, b.map !== 'duel' && skill.big || skill.base), list = []; let played = 0, plus = 0;
       for (let n = 0; n < 24 && t.winner == null; n++) { const r = yield* search(t, seat, skill, played, q); if (r.m.a === 'end') { list.push(r); break; } if (r.m.a === 'card') r.cost = CARDS[B.held(t.players[seat], r.m.i)].cost; if (['card', 'wall', 'up', 'shop'].includes(r.m.a)) played++; if (B.act(t, seat, r.m)) break; list.push(r); plus += r.plus || 0; }
       if (skill.plans < 2 || t.winner != null) return list; const key = JSON.stringify(list.map(r => r.m)); if (seen.has(key)) continue; seen.add(key);
       B.act(t, seat, { a: 'end' }); let left = skill.deep || 1;
@@ -227,6 +227,6 @@
   }
   /* how much of that time it takes when its clock says: left ms for the rest of the battle (null: no clock) */
   const share = (b, left) => left == null ? 1 : Math.max(.06, Math.min(1, (left / Math.max(14, 50 - b.round) - 4500) / 8500)); // about 4.5 s of a turn go by while troops walk and shoot
-  const api = { Q: BASE, MQ, STRENGTH, TIERS, MOODS, MOODS_M, PARTNERS, deck, plan, turn, search, share, run, value, scene, ideas, pause, SKILL, IDEAS, worth }; B.think = (b, seat, save) => run(search(b, seat, { ...SKILL.hard, cards: save ? 0 : 99 }, 0, BASE)).m;
+  const api = { Q: BASE, MQ, MQB, STRENGTH, TIERS, MOODS, MOODS_M, PARTNERS, deck, plan, turn, search, share, run, value, scene, ideas, pause, SKILL, IDEAS, worth }; B.think = (b, seat, save) => run(search(b, seat, { ...SKILL.hard, cards: save ? 0 : 99 }, 0, BASE)).m;
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWBot = api;
 })(typeof self !== 'undefined' ? self : this);
