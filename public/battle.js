@@ -42,7 +42,7 @@
     waxdragon: T('Wax Dragon', 4, 15, 10, { fire: true, range: 2, fly: true, air: true, wax: 1 }),
     giant: T('Giant', 6, 80, 20, { range: 2, shove: true, tread: 2, text: 'Walking costs 2 actions. Pushes troops out of its way.' }),
     healer: T('Healer', 5, 20, 0, { range: 3, heal: 15, text: 'Heals a troop by 15.' }),
-    dragon: T('Dragon', 5, 30, 15, { fire: true, range: 2, fly: true, air: true }),
+    dragon: T('Dragon', 5, 20, 15, { fire: true, range: 2, fly: true, air: true }),
     ram: T('Battering Ram', 5, 50, 15, { move: 2, siege: true, ramp: [15, 30, 45, 60], text: 'Hits harder every time it hits the same building: 15, 30, 45, 60. On another building it starts again at 15.' }),
     waxhut: B('Wax Hut', 5, 15, 0, { text: 'Makes a Wax Soldier every round.' }),
     inferno: Z('Inferno', 7, { w: 4, h: 2, text: '30 damage in a 2x4 area.' }),
