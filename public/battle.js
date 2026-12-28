@@ -38,7 +38,7 @@
     bowtower: B('Archer Tower', 4, 30, 5, { range: 2 }),
     firetower: B('Inferno Tower', 4, 30, 15, { fire: true, range: 1 }),
     heal: Z('Healing', 4, { w: 2, h: 2, text: 'Heals your troops in a 2x2 area by 20.' }),
-    bolt: Z('Lightning', 4, { w: 1, h: 1, text: '50 damage to one field.' }),
+    bolt: Z('Lightning', 5, { w: 1, h: 1, text: '50 damage to one field.' }),
     waxdragon: T('Wax Dragon', 4, 15, 10, { fire: true, range: 2, fly: true, air: true, wax: 1 }),
     giant: T('Giant', 6, 80, 20, { range: 2, shove: true, tread: 2, text: 'Walking costs 2 actions. Pushes troops out of its way.' }),
     healer: T('Healer', 5, 20, 0, { range: 3, heal: 15, text: 'Heals a troop by 15.' }),
@@ -52,7 +52,7 @@
     banner: T('Standard Bearer', 5, 10, 0, { charges: 3, buffs: ['dmg10', 'hp10', 'both5'], reach: 2, text: 'Has 3 different boosts for nearby troops and gives each of them once, every time to a different troop. A second Standard Bearer can give the same troop another boost, but never the same one twice.' }),
     colossus: T('Wax Colossus', 6, 80, 15, { wax: 1, text: 'Leaves a Wax Soldier behind when it falls.' }),
     mountain: T('Mountain Giant', 6, 150, 30, { siege: true, shove: true, text: 'Pushes troops out of its way.' }),
-    book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 25 life and 5 damage. Works once per troop.' }),
+    book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 20 life and 5 damage. Works once per troop.' }),
     egg: B('Ancient Egg', 6, 30, 0, { out: true, text: 'Grows every essence round, up to 7 fields. Hatch it when you want. Only stands outside of the bases, and only while you have no other egg and no Ancient Dragon.' }),
     necro: T('Necromancer', 6, 20, 5, { range: 2, air: true, text: 'Every troop that falls within 3 fields of him, yours or theirs, rises as a Skeleton for you.' }),
     skeleton: T('Skeleton', 0, 10, 10, { token: true, text: 'Raised by a Necromancer. It does not rise twice.' }),
@@ -60,7 +60,7 @@
     alpha: T('Pack Leader', 6, 35, 10, { move: 2, beast: 1, text: '5 more damage for every other beast you have on the map, but never more than 30 in all, boosts included.' }),
     archmage: T('Archmage', 8, 15, 10, { range: 2, air: true, text: 'Every spell you cast makes him stronger for good. The dearer the spell, the more he gets: from 5 life for a Tornado up to 15 life and 5 damage for an Inferno.' }),
     ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, low: true, noBook: true, text: 'Crawls like a snake and attacks only from its head.' }),
-    black: T('Black Knight', 7, 55, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim, up to 50 life in total.' }),
+    black: T('Black Knight', 7, 50, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim, up to 20 life in total.' }),
     golem: T('Golem', 8, 250, 25, { siege: true, home: true, shove: true, tread: 2, text: 'Walking costs 2 actions. Pushes troops out of its way. Can only be placed right next to your own bell.' }),
     anchoron: T('Anchoron', 15, 200, 30, { fire: true, move: 0, range: 0, air: true, rite: true, noBook: true, text: 'Rises from your troop with the Book of Anchoron on the middle essence field. Adds its life and damage, and takes its steps and range. There can only be one on the whole map.' })
   };
@@ -158,7 +158,7 @@
   const reach = (b, u) => u.range;
   const speed = (b, u) => { const c = card(u); return u.glue || (c.slow || u.slow) && u.rest === b.round ? 0 : u.move || c.move || 0; };
 
-  const THIRST = 50; // so much life can a Black Knight win back in all
+  const THIRST = 20; // so much life can a Black Knight win back in all
   let gun = -1; // whose tower or wall is shooting right now; otherwise a hit comes from the player whose turn it is
   function hurt(b, t, d, by, c) {
     t.hp -= d; ev(b, 'hit', { id: t.id, d, x: c ? c[0] : t.x, y: c ? c[1] : t.y });
@@ -313,7 +313,7 @@
     const l = b.units.filter(hit);
     if (k === 'bolt') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 50)); if (k === 'inferno') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 30));
     if (k === 'quake') l.filter(u => foes(b, u.o, seat) && isB(u)).forEach(u => hurt(b, u, 20)); if (k === 'heal') l.filter(u => !foes(b, u.o, seat) && !isB(u) && !card(u).noHeal).forEach(u => mend(b, u, 20));
-    if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += 25; u.max += 25; u.dmg += 5; ev(b, 'buff', { id: u.id, x, y }); }
+    if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += 20; u.max += 20; u.dmg += 5; ev(b, 'buff', { id: u.id, x, y }); }
     if (k === 'tornado') { const c = { x, y }; b.units.filter(u => foes(b, u.o, seat) && !isB(u) && !u.body && !card(u).noPull && !safe(b, seat, u.x, u.y) && Math.max(Math.abs(u.x - x), Math.abs(u.y - y)) <= 2).sort((p, q) => dist(p, c) - dist(q, c)).forEach(u => { const s = area(b, k, x, y).filter(([X, Y]) => !at(b, X, Y)).map(([X, Y]) => ({ x: X, y: Y })).sort((p, q) => dist(p, c) - dist(q, c))[0]; if (s && dist(s, c) < dist(u, c)) { const f = [u.x, u.y]; u.x = s.x; u.y = s.y; ev(b, 'move', { id: u.id, path: [f, [s.x, s.y]] }); } }); }
   }
   /* guarded walls shoot by themselves the moment an enemy troop comes into their range or fights there, once per round, or at the end of their owner's turn.
