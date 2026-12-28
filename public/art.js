@@ -1,16 +1,19 @@
 /* Magic and War: everything painted (scene, bells, towers, crests) and the bell sound. */
 const Art = (() => {
-  const COL = { flame: ['#c23a2e', '#7d1f1e'], moon: ['#3a6db8', '#1f3f78'], sun: ['#dda032', '#93611a'], sword: ['#6d8f3f', '#3f5a24'], crown: ['#8a56a6', '#53306b'], eye: ['#ded3ba', '#8f8672'] };
+  const COL = { flame: ['#c23a2e', '#7d1f1e'], moon: ['#3a6db8', '#1f3f78'], sun: ['#dda032', '#93611a'], sword: ['#6d8f3f', '#3f5a24'], crown: ['#8a56a6', '#53306b'], eye: ['#ded3ba', '#8f8672'], /* secret, see god.js */ god: ['#d8380a', '#3d0706'] };
   const SYM = {
     flame: 'M50 8C58 28 80 40 78 64 76 82 64 92 50 92 36 92 24 82 22 64 21 52 28 44 34 36 35 46 38 50 43 52 40 36 42 20 50 8Z',
     moon: 'M64 10C40 12 22 30 22 52 22 76 42 92 64 90 72 89 78 86 82 82 58 84 44 68 44 50 44 32 52 18 64 10Z',
     sun: 'M50 30A20 20 0 1 1 49.9 30ZM45 24 50 4 55 24ZM45 76 50 96 55 76ZM24 45 4 50 24 55ZM76 45 96 50 76 55ZM28 35 17 17 35 28ZM72 35 83 17 65 28ZM28 65 17 83 35 72ZM72 65 83 83 65 72Z',
     sword: 'M50 3 58 14V60H74V69H56V84H62V95H38V84H44V69H26V60H42V14Z',
     crown: 'M12 28 32 50 50 16 68 50 88 28 80 72H20ZM20 78H80V88H20Z',
-    eye: 'M4 50C20 26 36 20 50 20 64 20 80 26 96 50 80 74 64 80 50 80 36 80 20 74 4 50ZM50 32A18 18 0 1 0 50.1 32ZM50 42A8 8 0 1 1 49.9 42Z'
+    eye: 'M4 50C20 26 36 20 50 20 64 20 80 26 96 50 80 74 64 80 50 80 36 80 20 74 4 50ZM50 32A18 18 0 1 0 50.1 32ZM50 42A8 8 0 1 1 49.9 42Z',
+    god: 'M8 58C26 38 38 33 50 33 62 33 74 38 92 58 74 76 62 81 50 81 38 81 26 76 8 58ZM24 58C34 69 42 72 50 72 58 72 66 69 76 58 66 46 58 43 50 43 42 43 34 46 24 58ZM50 44 58 58 50 71 42 58ZM50 1 57 28H43ZM27 9 40 31 31 35ZM73 9 69 35 60 31ZM9 27 25 41 18 46ZM91 27 82 46 75 41ZM50 99 43 85H57Z'
   };
   const P = {}; for (const k in SYM) P[k] = new Path2D(SYM[k]);
-  const badge = c => `<svg class="crest" viewBox="0 0 100 116" role="img" aria-label="${c} crest"><path d="M3 3H97V66C97 92 72 106 50 114 28 106 3 92 3 66Z" fill="${COL[c][0]}" stroke="${COL[c][1]}" stroke-width="6"/><path d="M50 3H97V66C97 92 72 106 50 114Z" fill="${COL[c][1]}" opacity=".35"/><g transform="translate(20 22) scale(.6)"><path d="${SYM[c]}" fill-rule="evenodd" fill="${c === 'eye' ? '#2a2620' : '#f6ecd6'}"/></g></svg>`;
+  const LICK = ['M8 30C0 8 14 4 12-16 24-6 24 8 30 2 28-14 40-22 40-38 52-24 48-8 56-4 62-12 60-24 68-32 74-16 72-4 78 0 86-6 84-14 90-20 98-2 100 16 92 30Z', 'M16 30C10 14 22 10 22-4 32 4 30 14 38 8 38-6 48-10 50-24 58-10 56 2 62 6 68 0 68-8 74-14 80 2 78 8 86 30Z', 'M28 30C26 18 36 16 38 4 46 10 44 16 50 12 52 4 54 0 58-6 64 6 62 14 70 30Z'];
+  const godBadge = () => `<svg class="crest god" viewBox="0 0 100 116" role="img" aria-label="crest of the god"><g class="lick"><path fill="#c41c00" d="${LICK[0]}"/><path fill="#ff7a10" d="${LICK[1]}"/><path fill="#ffe27a" d="${LICK[2]}"/></g><path d="M3 3H97V66C97 92 72 106 50 114 28 106 3 92 3 66Z" fill="#160606" stroke="#ffb52e" stroke-width="6"/><path class="glow" d="M9 60C24 74 34 58 50 72 66 58 78 76 91 60V66C91 88 69 101 50 108 31 101 9 88 9 66Z" fill="#e23c00"/><g transform="translate(17 15) scale(.66)"><path class="sig" d="${SYM.god}" fill-rule="evenodd" fill="#fff3c4"/></g></svg>`;
+  const badge = c => c === 'god' ? godBadge() : `<svg class="crest" viewBox="0 0 100 116" role="img" aria-label="${c} crest"><path d="M3 3H97V66C97 92 72 106 50 114 28 106 3 92 3 66Z" fill="${COL[c][0]}" stroke="${COL[c][1]}" stroke-width="6"/><path d="M50 3H97V66C97 92 72 106 50 114Z" fill="${COL[c][1]}" opacity=".35"/><g transform="translate(20 22) scale(.6)"><path d="${SYM[c]}" fill-rule="evenodd" fill="${c === 'eye' ? '#2a2620' : '#f6ecd6'}"/></g></svg>`;
   const rng = s => () => { s = s * 1664525 + 1013904223 >>> 0; return s / 4294967296; };
   const lin = (g, x0, y0, x1, y1, st) => { const r = g.createLinearGradient(x0, y0, x1, y1); st.forEach(([a, c]) => r.addColorStop(a, c)); return r; };
   const rad = (g, x, y, r, st) => { const q = g.createRadialGradient(x, y, 0, x, y, r); st.forEach(([a, c]) => q.addColorStop(a, c)); return q; };
@@ -75,10 +78,11 @@ const Art = (() => {
     const n = 14, [c1, c2] = COL[crest], wave = i => Math.sin(t * 2.1 + ph - i * .42) * w * .075 * (i / n);
     g.save(); g.fillStyle = '#1a2529'; g.fillRect(x - w * .62, y - h * .035, w * 1.24, h * .03);
     g.beginPath(); for (let i = 0; i <= n; i++) g.lineTo(x - w / 2 + wave(i), y + h * i / n); g.lineTo(x + wave(n), y + h * .86); for (let i = n; i >= 0; i--) g.lineTo(x + w / 2 + wave(i), y + h * i / n); g.closePath();
-    g.fillStyle = lin(g, x - w / 2, y, x + w / 2, y, [[0, c2], [.35, c1], [.65, c1], [1, mix(c1, '#ffd9a8', .25)]]); g.fill(); g.clip();
+    const god = crest === 'god'; if (god) { g.save(); g.clip(); g.fillStyle = '#120505'; g.fillRect(x - w, y, w * 2, h); const T = God.texture(), H = w * 2.2, o = (t * .55 % 1) * H; g.globalCompositeOperation = 'lighter'; for (let i = -1; i < h / H + 1; i++) g.drawImage(T, x - w * .75, y + i * H - o + H, w * 1.5, H); g.globalCompositeOperation = 'source-over'; g.fillStyle = lin(g, 0, y, 0, y + h, [[0, 'rgba(14,3,3,.2)'], [.3, 'rgba(14,3,3,.86)'], [.72, 'rgba(14,3,3,.7)'], [1, 'rgba(14,3,3,0)']]); g.fillRect(x - w, y, w * 2, h); g.restore(); } else { g.fillStyle = lin(g, x - w / 2, y, x + w / 2, y, [[0, c2], [.35, c1], [.65, c1], [1, mix(c1, '#ffd9a8', .25)]]); g.fill(); } g.clip();
     for (let i = 0; i < n; i++) { const k = Math.cos(t * 2.1 + ph - i * .42) * (i / n); g.fillStyle = k > 0 ? `rgba(255,225,180,${k * .16})` : `rgba(4,12,18,${-k * .3})`; g.fillRect(x - w, y + h * i / n, w * 2, h / n + 1); }
     g.strokeStyle = 'rgba(246,226,184,.55)'; g.lineWidth = w * .03; for (const s of [-1, 1]) { g.beginPath(); for (let i = 0; i <= n; i++) g.lineTo(x + s * w * .42 + wave(i), y + h * i / n); g.stroke(); }
-    const k = w * .56 / 100; g.translate(x - 50 * k + wave(6), y + h * .22); g.scale(k, k); g.fillStyle = crest === 'eye' ? '#2a2620' : '#f6ecd6'; g.fill(P[crest], 'evenodd'); g.restore();
+    const k = w * .56 / 100; g.translate(x - 50 * k + wave(6), y + h * .22); g.scale(k, k); g.fillStyle = crest === 'eye' ? '#2a2620' : god ? '#fff3c4' : '#f6ecd6'; if (god) { g.shadowColor = '#ff6a00'; g.shadowBlur = 14 + Math.sin(t * 5) * 6; g.fill(P.god, 'evenodd'); } g.fill(P[crest], 'evenodd'); g.restore();
+    if (god) { for (let i = 0; i < 4; i++) God.tongue(g, x + (i - 1.5) * w * .27, y + h * .02, w * .5, h * (.26 + (i % 2) * .08), t * 1000, i * .7 + ph); for (const s of [-1, 1]) for (let i = 1; i < 4; i++) God.tongue(g, x + s * w * .5 + wave(i * 4), y + h * i * .27, w * .3, h * .22, t * 1000, i + s * .4); }
   }
 
   /* ---- the world: one painted land for menu and rooms. Everything stands on the ground: size and overlap follow the distance ---- */
@@ -212,6 +216,7 @@ const Art = (() => {
         if (K) keepAt(g, this.crest, K.x, K.y, K.s, 1, T, dpr, this.still ? 0 : this.a * 1.5), g.drawImage(L.fore, 0, L.fy, W, H - L.fy); else { drawBell(g, this.bell, B.x, B.y, this.still ? 0 : this.a);
         const bh = Math.min(H * .26, L.pw * 2.6), bw = bh * .42, y = L.spr + L.pw * .5; for (const d of [-1, 1]) banner(g, L.bx + d * (L.aw / 2 + L.pw * .52), y, Math.min(bw, L.pw * .72), bh, this.crest, this.still ? 0 : t, d); }
       } else this.rings = [];
+      if (this.crest === 'god') God.land(g, W, H, t);
       if (!this.still) for (const m of this.motes) { const y = 1 - (m[1] + t * .016 * m[2]) % 1, x = m[0] + Math.sin(t * .4 + m[3]) * .012; g.fillStyle = `rgba(255,214,150,${Math.sin(y * Math.PI) * .7})`; g.beginPath(); g.arc(x * W, y * H, 1 + m[2] * 1.1, 0, 7); g.fill(); }
     }
   }

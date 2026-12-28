@@ -11,6 +11,8 @@ const FILES = new Map(fs.readdirSync(PUB, { recursive: true }).map(f => f.split(
 const lines = new Map();   // public id -> open stream
 const rate = new Map();    // public id -> [window start, count]
 const hub = new Hub((id, m) => { const s = lines.get(id); if (s) s.write('data: ' + JSON.stringify(m) + '\n\n'); });
+// the order of taps that opens the secret crest: eight digits from 0 to 5, one per crest. Without it nobody can get it
+const GOD = process.env.GOD_CODE || ''; if (/^[0-5]{8}$/.test(GOD)) hub.god = k => crypto.timingSafeEqual(Buffer.from(k), Buffer.from(GOD));
 // the browser keeps a secret key; other players only ever see this id made from it
 const idOf = key => /^[a-z0-9]{24,64}$/.test(key || '') ? crypto.createHash('sha256').update(key).digest('hex').slice(0, 12) : null;
 

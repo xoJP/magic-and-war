@@ -49,10 +49,16 @@
       const f = this['do_' + m.type]; if (typeof f !== 'function') return;
       f.call(this, p, m); this.push();
     }
+    /* a secret crest. It opens by tapping the crests in a secret order; the server alone knows it (GOD_CODE, never in this public code) and also checks it at every login */
+    isGod(key) {
+      if (!this.god || typeof key !== 'string' || !/^[0-5]{8}$/.test(key)) return false; const now = Date.now(); if (!this.guess || now - this.guess[0] > 60000) this.guess = [now, 0];
+      if (this.guess[1] >= 40) return false; const ok = this.god(key); if (!ok) this.guess[1]++; return ok;
+    }
+    do_god(p, m) { if (p.god || !this.isGod(m.key)) return; p.god = true; p.crest = 'god'; this.send(p.id, { type: 'god', key: m.key }); }
     do_profile(p, m) {
       const name = clean(m.name, 16);
       if (name.length < 2) return this.fail(p, 'Your name needs at least 2 characters.');
-      p.name = name; if (CRESTS.includes(m.crest)) p.crest = m.crest; if (War.okDeck(m.deck)) p.deck = m.deck.slice();
+      p.name = name; if (m.god && !p.god && this.isGod(m.god)) p.god = true; if (CRESTS.includes(m.crest) || m.crest === 'god' && p.god) p.crest = m.crest; if (War.okDeck(m.deck)) p.deck = m.deck.slice();
     }
     /* rooms */
     group(p) {
@@ -242,7 +248,7 @@
       const r = this.mine(p), g = p.party && this.parties.get(p.party);
       return {
         type: 'state', ack: p.ack,
-        me: { id: p.id, name: p.name, crest: p.crest }, invites: p.invites,
+        me: { id: p.id, name: p.name, crest: p.crest, god: !!p.god }, invites: p.invites,
         party: g ? { code: g.code, leader: g.leader, members: g.members.map(i => this.card(i)) } : null,
         room: r ? { war0: r.war ? r.no : 0, war: r.war ? { ...(r.gm === p.id ? { ...r.war, gm: true, seat: 0 } : { ...War.view(r.war, r.seats.findIndex(s => s.id === p.id)), seat: r.seats.findIndex(s => s.id === p.id) }), left: Math.max(0, r.ends - Date.now()), clocks: r.clocks, away: r.seats.map(s => !s.bot && !!s.id && !(this.players.get(s.id) || {}).live) } : null, code: r.code, name: r.name, mode: r.mode, time: r.time, map: r.map, open: r.open, host: r.host, gm: r.gm ? { ...this.card(r.gm), ready: r.gmReady } : null, phase: r.phase, left: r.left, chat: r.chat, slots: r.slots.map(s => s && (s.bot ? { ...s } : { ...this.card(s.id), ready: s.ready })) } : null
       };

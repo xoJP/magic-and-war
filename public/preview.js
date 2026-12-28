@@ -11,6 +11,7 @@ window.MWPreview = got => {
     const w = m.room && m.room.war; if (withYou && w && w.winner == null && w.turn === w.seat) { const cmd = MWB.think(hub.rooms.get(hub.players.get(id).room).war, w.seat, z.cards >= 2); if (['card', 'wall', 'up', 'shop'].includes(cmd.a)) z.cards++; return later(Math.max(0, z.free - Date.now()) + 900, { type: 'play', cmd }); }
     if (withYou && m.room.phase === 'waiting' && !mine.ready) later(1800, { type: 'ready' });
   }, hub = new MW.Hub(react);
+  hub.god = () => true; // only here, for trying it out: any eight taps open the secret crest
   const say = (i, m) => hub.handle('ex' + i, m);
   NAMES.forEach(([name, crest], i) => { hub.connect('ex' + i); say(i, { type: 'profile', name, crest, deck: [['digger', 'bandit', 'wolf', 'bear', 'archer', 'knight', 'catapult', 'dragon'], ['digger', 'shield', 'minigolem', 'mage', 'icemage', 'powder', 'bowtower', 'mountain']][i % 2] }); });
   say(0, { type: 'create', name: 'First bell of the day', mode: 'duel' });
