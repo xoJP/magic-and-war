@@ -11,7 +11,7 @@
   };
   /* prize: seconds for whoever breaks a bell while the battle goes on; with a fixed time per turn they count for the running turn. */
   /* thinking time. min: minutes each player has for the whole battle, like a chess clock; 0: a fixed time per turn instead */
-  const TIMES = { 3: { name: '3 min', min: 3, prize: 30 }, 5: { name: '5 min', min: 5, prize: 60 }, 10: { name: '10 min', min: 10, prize: 120 }, 20: { name: '20 min', min: 20, prize: 240 }, turn: { name: '90 s a turn', min: 0, prize: 30 } }, LEVELS = { easy: { name: 'Easy' }, normal: { name: 'Normal' }, hard: { name: 'Hard' } }, THEMES = ['Greenlands', 'Frozen Lake', 'Ashlands', 'Desert Ruins'], mapOf = m => /^[0-3]$/.test(String(m)) ? String(m) : 'random', timeOf = t => Object.hasOwn(TIMES, t) ? String(t) : '10';
+  const TIMES = { 3: { name: '3 min', min: 3, prize: 30 }, 5: { name: '5 min', min: 5, prize: 60 }, 10: { name: '10 min', min: 10, prize: 120 }, 20: { name: '20 min', min: 20, prize: 240 }, turn: { name: '90 s a turn', min: 0, prize: 30 } }, LEVELS = { easy: { name: 'Easy' }, normal: { name: 'Normal' }, hard: { name: 'Hard' }, master: { name: 'Master' } }, THEMES = ['Greenlands', 'Frozen Lake', 'Ashlands', 'Desert Ruins'], mapOf = m => /^[0-3]$/.test(String(m)) ? String(m) : 'random', timeOf = t => Object.hasOwn(TIMES, t) ? String(t) : '10';
   const CRESTS = ['flame', 'moon', 'sun', 'sword', 'crown', 'eye'];
   const PARTY_MAX = 4;
   const clean = (s, n) => String(s == null ? '' : s).normalize('NFKC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -79,8 +79,8 @@
     /* battles */
     fight(r) {
       clearInterval(r.timer); r.timer = null; r.phase = 'battle'; r.left = 0;
-      const used = [];
-      r.war = War.make(MODES[r.mode].duel ? 'duel' : r.mode === 'teams' ? 'team' : r.mode === 'three' ? 'tri' : 'quad', r.slots.map(s => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), d))(Bot.deck(Math.random, used)) } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
+      const used = [], ideas = [];
+      r.war = War.make(MODES[r.mode].duel ? 'duel' : r.mode === 'teams' ? 'team' : r.mode === 'three' ? 'tri' : 'quad', r.slots.map((s, i) => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), ideas[i] = d.idea, d))(Bot.deck(Math.random, used, r.mode === 'teams' ? ideas[i ^ 1] : null, s.level || r.level || 'normal')) } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
       if (r.map !== 'random') r.war.theme = +r.map;
       r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot, level: s.level, picked: s.picked } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.war.prize = TIMES[r.time].prize; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
     }
@@ -98,7 +98,7 @@
     }
     /* a computer player's turn: it looks at the map, makes up a plan for the whole turn (bit by bit, so the server never stands still) and then plays it with the pauses a person needs */
     brain(r, b, seat) {
-      const friend = r.seats.some((s, i) => !s.bot && !War.foes(b, i, seat)), skill = Bot.SKILL[friend && r.solo && !r.seats[seat].picked ? 'hard' : r.seats[seat].level || r.level || 'normal'], pace = this.pace / 1300, on = () => r.war === b && b.winner == null && b.turn === seat, t0 = Date.now(), think = Bot.turn(b, seat, skill, () => Date.now() - t0 > 3500 * pace); let list = null, was = null, n = 0;
+      const friend = r.seats.some((s, i) => !s.bot && !War.foes(b, i, seat)), skill = Bot.SKILL[friend && r.solo && !r.seats[seat].picked ? 'hard' : r.seats[seat].level || r.level || 'normal'], pace = this.pace / 1300, on = () => r.war === b && b.winner == null && b.turn === seat, t0 = Date.now(), think = Bot.turn(b, seat, skill, () => Date.now() - t0 > (skill.time || 3500) * pace); let list = null, was = null, n = 0;
       const share = Bot.share(b, r.clocks ? r.clocks[seat] * 60000 / this.minute : null) * pace * (b.players.length > 2 ? .7 : 1), later = (f, ms) => { r.botT = setTimeout(f, ms); };
       const mull = () => { if (!on()) return; const s = Date.now(); for (;;) { const x = think.next(); if (x.done) { list = x.value; const left = r.clocks ? r.clocks[seat] * 60000 / this.minute : 1e6; if (left < 60000) list = list.slice(0, left < 20000 ? 1 : left < 40000 ? 2 : 3); break; } if (Date.now() - s >= 6) return later(mull, 20 * pace); } next(t0); };
       const next = since => { const w = list[n] || { m: { a: 'end' }, lead: 9 }; later(() => play(w), Math.max(0, Math.max(r.free, since) - Date.now() + Bot.pause(b, w, was, share))); };
