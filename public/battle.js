@@ -11,12 +11,12 @@
     bat: T('Bat', 1, 5, 5, { fly: true, air: true, beast: 1 }),
     archer: T('Archer', 2, 10, 10, { range: 2, air: true }),
     bandit: T('Bandit', 2, 20, 15),
-    shield: T('Shieldbearer', 2, 30, 5),
+    shield: T('Shieldbearer', 2, 25, 8),
     wolf: T('Wolf', 2, 15, 10, { move: 2, beast: 1 }),
     repair: T('Repairman', 2, 10, 0, { range: 3, heal: 10, fix: true, text: 'Repairs a wall or a building by 10.' }),
     miner: T('Miner', 2, 30, 15, { siege: true }),
     knight: T('Knight', 3, 30, 20),
-    crossbow: T('Crossbowman', 3, 10, 20, { range: 2, air: true }),
+    crossbow: T('Crossbowman', 3, 15, 15, { range: 2, air: true }),
     longbow: T('Longbowman', 3, 10, 10, { range: 3, air: true }),
     powder: T('Powder Runner', 3, 10, 0, { move: 3, boom: 10, text: 'Blows up for 10 damage in a 3x3 area.' }),
     waxgiant: T('Wax Giant', 3, 50, 10, { wax: 1 }),
@@ -62,7 +62,7 @@
     ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, low: true, noBook: true, text: 'Crawls like a snake and attacks only from its head.' }),
     black: T('Black Knight', 7, 55, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim, up to 50 life in total.' }),
     golem: T('Golem', 8, 250, 25, { siege: true, home: true, shove: true, text: 'Pushes troops out of its way. Can only be placed right next to your own bell.' }),
-    anchoron: T('Anchoron', 15, 200, 30, { fire: true, move: 0, range: 0, air: true, rite: true, noBook: true, text: 'Rises from your troop with the Book of Anchoron on the middle essence field. Adds its life and damage, and takes its steps and range.' })
+    anchoron: T('Anchoron', 15, 200, 30, { fire: true, move: 0, range: 0, air: true, rite: true, noBook: true, text: 'Rises from your troop with the Book of Anchoron on the middle essence field. Adds its life and damage, and takes its steps and range. There can only be one on the whole map.' })
   };
   /* who belongs to what, and who is safe from what (chosen by JP, 27.12.2026) */
   const GROUPS = {
@@ -131,6 +131,7 @@
     b.turn = b.order.find(i => !b.players[i].out); b.events = []; return b;
   }
   function wall(b, o, x, y) { const u = { id: ++b.id, k: 'wall', o, x, y, tier: 1, hp: 30, max: 30, dmg: 0, range: 0 }; b.units.push(u); return u; }
+  const risen = b => b.units.some(u => u.k === 'anchoron');
   const king = (b, o) => b.units.some(u => u.o === o && u.k === 'waxking');
   /* the Wax King strengthens every wax troop of his player for as long as he stands */
   const WAXHP = { waxsoldier: 3, waxarmy: 15, waxdragon: 10, waxgiant: 15, colossus: 15, waxarcher: 5, waxmage: 5, candlemaker: 10 }, WAXDMG = { waxsoldier: 3, waxdragon: 10, waxgiant: 5, colossus: 5, waxarcher: 5, waxmage: 5 }, crowned = (b, o) => king(b, o) ? 13 : 10; // life of one soldier in an army
@@ -236,7 +237,7 @@
       if (!plain) for (const c of yard(b, seat)) out.set(c.join(), c);
       return [...out.values()].filter(([x, y]) => !at(b, x, y));
     } if (k === 'book') return b.units.filter(u => !foes(b, u.o, seat) && !isB(u) && !u.book && !card(u).noBook && !safe(b, seat, u.x, u.y)).map(u => [u.x, u.y]);
-    if (CARDS[k].rite) return b.units.filter(u => u.o === seat && !isB(u) && !card(u).rite && u.book && middle(b, u.x, u.y)).map(u => [u.x, u.y]);
+    if (CARDS[k].rite) return risen(b) ? [] /* one Anchoron on the whole map */ : b.units.filter(u => u.o === seat && !isB(u) && !card(u).rite && u.book && middle(b, u.x, u.y)).map(u => [u.x, u.y]);
     if (CARDS[k].kind === 'spell') return M.cells.filter(c => !safe(b, seat, c[0], c[1]));
     if (k === 'waxking' && king(b, seat)) return []; // one king at a time
     if (k === 'egg' && nested(b, seat)) return []; // one egg at a time, and none while its dragon lives
@@ -270,7 +271,7 @@
     if (m.a === 'keep') { const i = m.i | 0; if (P.kept) return 'Your save slot is taken.'; if (!P.hand[i]) return 'No such card.'; if (P.essence < RULES.keep) return 'Not enough essence.'; P.essence -= RULES.keep; P.kept = P.hand[i]; P.hand[i] = P.queue.shift(); return null; }
     if (m.a === 'card') {
       const slot = (m.i | 0) === 3, k = held(P, m.i | 0), c = CARDS[k]; if (!c) return 'No such card.'; if (P.essence < c.cost) return 'Not enough essence.';
-      if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : k === 'waxking' && king(b, seat) ? 'You already have a Wax King on the map.' : k === 'egg' && nested(b, seat) ? 'You already have an egg or an Ancient Dragon on the map.' : c.out ? 'The egg only fits outside of the bases, and not on essence fields.' : c.well ? 'The Essence Factory only fits on an essence field outside of the bases, where one of your troops stands.' : 'That is outside your troop zone.';
+      if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite && risen(b) ? 'There is already an Anchoron on the map.' : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : k === 'waxking' && king(b, seat) ? 'You already have a Wax King on the map.' : k === 'egg' && nested(b, seat) ? 'You already have an egg or an Ancient Dragon on the map.' : c.out ? 'The egg only fits outside of the bases, and not on essence fields.' : c.well ? 'The Essence Factory only fits on an essence field outside of the bases, where one of your troops stands.' : 'That is outside your troop zone.';
       const push = c.kind === 'building' && (v => v && !isB(v) && v)(at(b, x, y)); const to = push && (asides(b, x, y).find(q => q[0] === m.px && q[1] === m.py) || shove(b, seat, x, y));
       P.essence -= c.cost; if (slot) P.kept = null; else P.hand[m.i | 0] = P.queue.shift(); P.queue.push(k); ev(b, 'card', { o: seat, k });
       if (c.kind === 'spell') cast(b, seat, k, x, y, !!m.rot); else if (c.rite) rise(b, seat, at(b, x, y)); else { if (push) { push.x = to[0]; push.y = to[1]; ev(b, 'move', { id: push.id, path: [[x, y], [push.x, push.y]] }); } const w = at(b, x, y); if (w) b.units.splice(b.units.indexOf(w), 1); const n = spawn(b, seat, k, x, y); if (w) { if (w.gate) n.gate = true; if (w.dear) n.dear = true; n.wall = w.tier; n.hp += under(w.hp); n.max += under(w.max); } } return null;
