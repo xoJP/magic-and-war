@@ -24,7 +24,7 @@
     waxmage: T('Wax Mage', 3, 15, 5, { wax: 1, range: 2, air: true, glue: true, text: 'Pours hot wax over its target: a troop hit by it cannot walk on its next turn, but it can still attack.' }),
     candlemaker: T('Candle Maker', 4, 20, 0, { wax: 1, range: 2, heal: 20, mould: true, text: 'Heals a wax troop by 20. For a Wax Army he makes two new soldiers, up to five.' }),
     icemage: T('Ice Mage', 4, 15, 5, { range: 2, air: true, stun: true, text: 'Freezes its target for one turn.' }),
-    digger: T('Essence Digger', 3, 20, 5, { text: 'Digs 1 extra essence on an essence field.' }),
+    digger: T('Essence Digger', 3, 20, 5, { text: 'Digs 1 extra essence on an essence field. After three essence rounds he is tired: he sleeps through the fourth and digs nothing extra, then he goes on.' }),
     minigolem: T('Mini Golem', 3, 80, 10, { siege: true }),
     tornado: Z('Tornado', 2, { w: 3, h: 3, text: 'Pulls nearby enemy troops towards one point.' }),
     quake: Z('Earthquake', 3, { w: 2, h: 2, text: '20 damage to buildings in a 2x2 area.' }),
@@ -46,18 +46,18 @@
     ram: T('Battering Ram', 5, 50, 15, { move: 2, siege: true, ramp: [15, 30, 45, 60], text: 'Hits harder every time it hits the same building: 15, 30, 45, 60. On another building it starts again at 15.' }),
     waxhut: B('Wax Hut', 5, 15, 0, { text: 'Makes a Wax Soldier every round.' }),
     inferno: Z('Inferno', 7, { w: 4, h: 2, text: '30 damage in a 2x4 area.' }),
-    factory: B('Essence Factory', 5, 30, 0, { gain: 2, well: true, text: 'Gives 2 more essence in every essence round. Only stands on essence fields outside of the bases that one of your troops holds.' }),
+    factory: B('Essence Factory', 5, 30, 0, { gain: 2, wear: 5, well: true, text: 'Gives 2 more essence in every essence round, but it wears out: each time it loses 5 life for good. Only stands on essence fields outside of the bases that one of your troops holds.' }),
     waxking: T('Wax King', 7, 20, 5, { wax: 1, text: 'All your wax troops on the map are stronger while he lives: Wax Dragon +10 life and +10 damage, Wax Giant and Wax Colossus +15 life and +5 damage, Wax Archer and Wax Mage +5 life and +5 damage, Candle Maker +10 life, every Wax Soldier +3 life and +3 damage. You can only have one on the map.' }),
     poacher: T('Poacher', 5, 15, 5, { range: 1, charges: 2, buffs: ['dmg5', 'hp10'], reach: 2, text: 'Trains 2 beasts within 2 fields, one boost each. He can also climb onto a beast next to him: they become one, with the life and damage of both, and he can go on training from its back, also the beast he sits on.' }),
     banner: T('Standard Bearer', 5, 10, 0, { charges: 3, buffs: ['dmg10', 'hp10', 'both5'], reach: 2, text: 'Has 3 different boosts for nearby troops and gives each of them once, every time to a different troop. A second Standard Bearer can give the same troop another boost, but never the same one twice.' }),
     colossus: T('Wax Colossus', 6, 80, 15, { wax: 1, text: 'Leaves a Wax Soldier behind when it falls.' }),
     mountain: T('Mountain Giant', 6, 150, 30, { siege: true, shove: true, text: 'Pushes troops out of its way.' }),
-    book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 25 life, 5 damage and 1 range. Works once per troop.' }),
+    book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 25 life and 5 damage. Works once per troop.' }),
     egg: B('Ancient Egg', 6, 30, 0, { out: true, text: 'Grows every essence round, up to 7 fields. Hatch it when you want. Only stands outside of the bases, and only while you have no other egg and no Ancient Dragon.' }),
     necro: T('Necromancer', 6, 20, 5, { range: 2, air: true, text: 'Every troop that falls within 4 fields of him, yours or theirs, rises as a Skeleton for you.' }),
     skeleton: T('Skeleton', 0, 10, 10, { token: true, text: 'Raised by a Necromancer. It does not rise twice.' }),
     builder: T('Master Builder', 5, 20, 5, { text: 'Builds anywhere: you can put walls and towers on the 8 fields around him, on the whole map. Walls cost double where you could not build them without him.' }),
-    alpha: T('Pack Leader', 6, 35, 10, { move: 2, beast: 1, text: '5 more damage for every other beast you have on the map, up to 20 more.' }),
+    alpha: T('Pack Leader', 6, 35, 10, { move: 2, beast: 1, text: '5 more damage for every other beast you have on the map, but never more than 30 in all, boosts included.' }),
     archmage: T('Archmage', 8, 15, 10, { range: 2, air: true, text: 'Every spell you cast makes him stronger for good. The dearer the spell, the more he gets: from 5 life for a Tornado up to 15 life and 5 damage for an Inferno.' }),
     ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, low: true, noBook: true, text: 'Crawls like a snake and attacks only from its head.' }),
     black: T('Black Knight', 7, 55, 20, { move: 2, text: 'Every kill heals it by half of the full life of its victim, up to 50 life in total.' }),
@@ -153,7 +153,7 @@
   const lore = c => [[5, 0], [10, 0], [5, 5], [10, 5], [15, 5]][Math.max(2, Math.min(6, c)) - 2], pack = (b, u) => u.k === 'alpha' ? Math.min(20, 5 * b.units.filter(t => t !== u && t.o === u.o && card(t).beast).length) : 0;
   /* the ram only builds up against one building (prey); on another one it starts again. t: what it is about to hit, without t the building it is working on */
   const swing = (b, u, t) => u.hits && (t ? t.id === u.prey : b.units.some(v => v.id === u.prey)) ? Math.min(u.hits, 3) : 0;
-  const power = (b, u, t) => u.k === 'ram' ? CARDS.ram.ramp[swing(b, u, t)] + u.dmg - 15 : u.k === 'waxarmy' ? count(b, u) * (king(b, u.o) ? 8 : 5) + u.dmg - 25 : u.dmg + (WAXDMG[u.k] && king(b, u.o) ? WAXDMG[u.k] : 0) + pack(b, u);
+  const power = (b, u, t) => u.k === 'ram' ? CARDS.ram.ramp[swing(b, u, t)] + u.dmg - 15 : u.k === 'waxarmy' ? count(b, u) * (king(b, u.o) ? 8 : 5) + u.dmg - 25 : u.k === 'alpha' ? Math.min(30, u.dmg + pack(b, u)) : u.dmg + (WAXDMG[u.k] && king(b, u.o) ? WAXDMG[u.k] : 0);
   const reach = (b, u) => u.range;
   const speed = (b, u) => { const c = card(u); return u.glue || (c.slow || u.slow) && u.rest === b.round ? 0 : u.move || c.move || 0; };
 
@@ -251,7 +251,9 @@
   const homeOf = (b, w) => MAPS[b.map].seats.findIndex(z => z.has.has(w[0] + ',' + w[1])), fieldAt = (b, x, y) => { const w = wellAt(b, x, y); return w && homeOf(b, w) < 0 ? w : null; };
   /* where a player's essence comes from in an essence round: [x, y, amount] */
   /* with a shared base both partners get everything the two of them hold together */
-  const crew = (b, o) => MAPS[b.map].shared ? [o].concat(mates(b, o)) : [o], sources = (b, o) => b.players[o].out ? [] : MAPS[b.map].wells.filter(w => (h => h >= 0 && (h === o || MAPS[b.map].shared && !foes(b, h, o)))(homeOf(b, w))).map(w => [w[0], w[1], w[2]]).concat(b.units.filter(u => crew(b, o).includes(u.o) && u.k !== 'wall' && u.k !== 'bell').flatMap(u => cells(u).map((c, i) => [u, c, i])).map(([u, c, i]) => { const w = fieldAt(b, c[0], c[1]); return [c[0], c[1], (w ? w[2] + (u.k === 'digger' ? 1 : 0) : 0) + (i ? 0 : card(u).gain || 0)]; }).filter(q => q[2]));
+  /* a digger works three essence rounds on his field and sleeps through the fourth. extra: what a unit adds to its essence field right now */
+  const asleep = u => u.k === 'digger' && (u.dug || 0) % 4 === 3, extra = u => (u.k === 'digger' ? asleep(u) ? 0 : 1 : 0) + (card(u).gain || 0);
+  const crew = (b, o) => MAPS[b.map].shared ? [o].concat(mates(b, o)) : [o], sources = (b, o) => b.players[o].out ? [] : MAPS[b.map].wells.filter(w => (h => h >= 0 && (h === o || MAPS[b.map].shared && !foes(b, h, o)))(homeOf(b, w))).map(w => [w[0], w[1], w[2]]).concat(b.units.filter(u => crew(b, o).includes(u.o) && u.k !== 'wall' && u.k !== 'bell').flatMap(u => cells(u).map((c, i) => [u, c, i])).map(([u, c, i]) => { const w = fieldAt(b, c[0], c[1]); return [c[0], c[1], (w ? w[2] + (u.k === 'digger' ? extra(u) : 0) : 0) + (i ? 0 : card(u).gain || 0)]; }).filter(q => q[2]));
   const income = (b, o) => sources(b, o).reduce((s, q) => s + q[2], 0), untilEssence = b => RULES.every - (b.round - 1) % RULES.every;
 
   /* one command from the player whose turn it is; returns an error text or null */
@@ -310,7 +312,7 @@
     const l = b.units.filter(hit);
     if (k === 'bolt') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 50)); if (k === 'inferno') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 30));
     if (k === 'quake') l.filter(u => foes(b, u.o, seat) && isB(u)).forEach(u => hurt(b, u, 20)); if (k === 'heal') l.filter(u => !foes(b, u.o, seat) && !isB(u) && !card(u).noHeal).forEach(u => mend(b, u, 20));
-    if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += 25; u.max += 25; u.dmg += 5; u.range++; ev(b, 'buff', { id: u.id, x, y }); }
+    if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += 25; u.max += 25; u.dmg += 5; ev(b, 'buff', { id: u.id, x, y }); }
     if (k === 'tornado') { const c = { x, y }; b.units.filter(u => foes(b, u.o, seat) && !isB(u) && !u.body && !card(u).noPull && !safe(b, seat, u.x, u.y) && Math.max(Math.abs(u.x - x), Math.abs(u.y - y)) <= 2).sort((p, q) => dist(p, c) - dist(q, c)).forEach(u => { const s = area(b, k, x, y).filter(([X, Y]) => !at(b, X, Y)).map(([X, Y]) => ({ x: X, y: Y })).sort((p, q) => dist(p, c) - dist(q, c))[0]; if (s && dist(s, c) < dist(u, c)) { const f = [u.x, u.y]; u.x = s.x; u.y = s.y; ev(b, 'move', { id: u.id, path: [f, [s.x, s.y]] }); } }); }
   }
   /* guarded walls shoot by themselves the moment an enemy troop comes into their range or fights there, once per round, or at the end of their owner's turn.
@@ -336,7 +338,8 @@
     b.units.forEach(u => { if (u.o === o) { delete u.glue; if (u.stun > 1) u.stun = 1; else { delete u.stun; delete u.shock; } } }); if (b.winner != null) return;
     let next = false; { const i = b.order.indexOf(o), n = b.order.length; let k = 1; while (k < n && b.players[b.order[(i + k) % n]].out) k++; if (i + k >= n) { b.round++; next = true; } b.turn = b.order[(i + k) % n]; } b.acts = 0; b.moved = {}; b.struck = {}; b.last = null; const s = b.turn, owed = Math.min(RULES.acts, b.players[s].debt || 0); if (owed) b.acts = owed; delete b.players[s].debt;
     if (b.round > RULES.rounds && !b.clocked) { const H = {}; b.units.forEach(u => { if (u.k === 'bell') H[side(b, u.o)] = (H[side(b, u.o)] || 0) + u.hp; }); const l = Object.entries(H).sort((p, q) => q[1] - p[1]); b.winner = l.length > 1 && l[0][1] === l[1][1] ? -1 : +l[0][0]; ev(b, 'win', { o: b.winner }); return; }
-    if (next && (b.round - 1) % RULES.every === 0) { b.units.forEach(u => { delete u.auto; if (u.k === 'egg' && u.age < 7) { const d = brood(u.age + 1)[0] - brood(u.age)[0]; u.age++; u.hp += d; u.max += d; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l }); }
+    if (next && (b.round - 1) % RULES.every === 0) { b.units.forEach(u => { delete u.auto; if (u.k === 'egg' && u.age < 7) { const d = brood(u.age + 1)[0] - brood(u.age)[0]; u.age++; u.hp += d; u.max += d; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l });
+      for (const u of b.units.slice()) { if (u.k === 'digger' && fieldAt(b, u.x, u.y)) u.dug = (u.dug || 0) + 1; const w = card(u).wear; if (w) { u.max -= w; hurt(b, u, w); } } }
     ev(b, 'turn', owed ? { o: s, owed } : { o: s }); if (b.round === 1) return;
     for (const u of b.units.filter(u => u.o === s)) {
       if (u.k === 'waxhut') { const d = DIR.map(([a, c]) => [u.x + a, u.y + c]).filter(c => MAPS[b.map].has.has(c.join()) && !at(b, c[0], c[1])).sort((p, q) => p[0] - q[0])[0]; if (d) spawn(b, s, 'waxsoldier', d[0], d[1]); }
@@ -349,6 +352,6 @@
   const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, prize: 1100, send: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : MAPS[b.map].shared && !foes(b, i, seat) ? { ...p, queue: p.queue.slice().sort() } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { mates, king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
+  const api = { asleep, extra, mates, king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);
