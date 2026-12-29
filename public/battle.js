@@ -26,6 +26,7 @@
     icemage: T('Ice Mage', 4, 15, 5, { range: 2, air: true, stun: true, text: 'Freezes its target for one turn.' }),
     digger: T('Essence Digger', 3, 20, 5, { text: 'Digs 1 extra essence on an essence field. After three essence rounds he is tired: he sleeps through the fourth and digs nothing extra, then he goes on.' }),
     minigolem: T('Mini Golem', 3, 80, 10, { siege: true }),
+    dart: Z('Magic Dart', 2, { w: 1, h: 1, text: '10 damage to one field.' }),
     tornado: Z('Tornado', 2, { w: 3, h: 3, text: 'Pulls nearby enemy troops towards one point.' }),
     quake: Z('Earthquake', 3, { w: 2, h: 2, text: '20 damage to buildings in a 2x2 area.' }),
     waxarmy: T('Wax Army', 4, 50, 25, { wax: 1, text: 'Five Wax Soldiers. Every fallen one takes 5 damage with him. Wax Soldiers can walk in to fill it up, and two small armies can join.' }),
@@ -38,7 +39,7 @@
     bowtower: B('Archer Tower', 4, 30, 5, { range: 2 }),
     firetower: B('Inferno Tower', 4, 30, 15, { fire: true, range: 1 }),
     heal: Z('Healing', 4, { w: 2, h: 2, text: 'Heals your troops in a 2x2 area by 20.' }),
-    bolt: Z('Lightning', 5, { w: 1, h: 1, text: '50 damage to one field.' }),
+    bolt: Z('Lightning', 5, { w: 1, h: 1, text: '40 damage to one field.' }),
     waxdragon: T('Wax Dragon', 4, 15, 10, { fire: true, range: 2, fly: true, air: true, wax: 1 }),
     giant: T('Giant', 6, 60, 20, { range: 2, shove: true, tread: 2, text: 'Walking costs 2 actions. Pushes troops out of its way.' }),
     healer: T('Healer', 5, 20, 0, { range: 3, heal: 15, text: 'Heals a troop by 15.' }),
@@ -311,7 +312,7 @@
     const A = area(b, k, x, y, rot), hit = u => u.k !== 'bell' && A.some(c => on(u, c[0], c[1])); ev(b, 'spell', { k, x, y, cells: A });
     for (const u of b.units) if (u.k === 'archmage' && u.o === seat) { const [h, d] = lore(CARDS[k].cost); u.hp += h; u.max += h; u.dmg += d; ev(b, 'buff', { id: u.id, x: u.x, y: u.y }); }
     const l = b.units.filter(hit);
-    if (k === 'bolt') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 50)); if (k === 'inferno') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 30));
+    if (k === 'bolt') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 40)); if (k === 'dart') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 10)); if (k === 'inferno') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 30));
     if (k === 'quake') l.filter(u => foes(b, u.o, seat) && isB(u)).forEach(u => hurt(b, u, 20)); if (k === 'heal') l.filter(u => !foes(b, u.o, seat) && !isB(u) && !card(u).noHeal).forEach(u => mend(b, u, 20));
     if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += 15; u.max += 15; u.dmg += 5; ev(b, 'buff', { id: u.id, x, y }); }
     if (k === 'tornado') { const c = { x, y }; b.units.filter(u => foes(b, u.o, seat) && !isB(u) && !u.body && !card(u).noPull && !safe(b, seat, u.x, u.y) && Math.max(Math.abs(u.x - x), Math.abs(u.y - y)) <= 2).sort((p, q) => dist(p, c) - dist(q, c)).forEach(u => { const s = area(b, k, x, y).filter(([X, Y]) => !at(b, X, Y)).map(([X, Y]) => ({ x: X, y: Y })).sort((p, q) => dist(p, c) - dist(q, c))[0]; if (s && dist(s, c) < dist(u, c)) { const f = [u.x, u.y]; u.x = s.x; u.y = s.y; ev(b, 'move', { id: u.id, path: [f, [s.x, s.y]] }); } }); }
