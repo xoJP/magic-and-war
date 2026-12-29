@@ -213,6 +213,75 @@
     }
     return top.list;
   }
+  /* ---- survival ---- the army of the Dark Castle. It plays its cards, sends troops to every essence field, wins lost ones back with a squad, guards what it holds, and everybody else marches on the bell. Returns the whole turn as a list */
+  function horde(b0, seat, rnd = Math.random, Q = { share: .4, siege: 1, pack: 0, bold: 1 }, sim = null) {
+    const b = copy(b0), M = MAPS[b.map], out = [], P = b.players[seat], foe = u => u.o >= 0 && foes(b, u.o, seat), go = (m, lead = 0) => { const e = B.act(b, seat, m); if (!e) out.push({ m, lead }); b.events = []; return !e; }, key = (x, y) => x + ',' + y;
+    const army = () => b.units.filter(u => u.o === seat && !isB(u)), outer = M.wells.filter(w => B.fieldAt(b, w[0], w[1])), gap = (a, x, y) => Math.max(Math.abs(a.x - x), Math.abs(a.y - y));
+    /* how far every field is from the goals: enemy walls, towers and rocks cost extra, own walls without a gate cannot be passed */
+    const field = goals => { const D = new Map(), Q = []; const put = (d, c) => { (Q[d] = Q[d] || []).push(c); }; for (const g of goals) { D.set(g.join(), 0); put(0, g); } for (let d = 0; d < Q.length; d++) for (const [x, y] of Q[d] || []) { if (D.get(key(x, y)) !== d) continue; for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) { const X = x + a, Y = y + c, k = key(X, Y); if (!a && !c || !M.has.has(k)) continue; const w = B.at(b, X, Y); if (w && w.o === seat && isB(w) && !w.gate) continue; const z = d + 1 + (w && w.k === 'rock' ? 4 : w && isB(w) && !w.gate ? 4 : 0); if (!D.has(k) || z < D.get(k)) { D.set(k, z); put(z, [X, Y]); } } } return D; };
+    const bell = b.units.find(u => u.k === 'bell' && foe(u)); if (!bell) return out; const toBell = field([[bell.x, bell.y]]), far = (D, u) => D.get(key(u.x, u.y)) ?? 99;
+    const on = w => b.units.find(u => u.x === w[0] && u.y === w[1] && u.k !== 'wall' && u.k !== 'rock');
+
+    /* cards */
+    const hurtBy = (k, x, y, rot) => { const t = copy(b), i = P.kept === k ? 5 : P.hand.indexOf(k); if (B.act(t, seat, { a: 'card', i, x, y, rot })) return 0; let v = 0; for (const u of b.units) if (foe(u) && u.k !== 'bell') { const w = t.units.find(q => q.id === u.id), d = u.hp - (w ? w.hp : 0), z = isB(u) ? .4 : 1; v += d * z + (w ? 0 : 12 * z); } else if (u.o === seat) { const w = t.units.find(q => q.id === u.id); v -= u.hp - (w ? w.hp : 0); } return v; };
+    let towers = 0;
+    for (let n = 0; n < 7; n++) {
+      const open = outer.filter(w => { const u = on(w); return !u || foe(u); }).length, walls = b.units.filter(u => foe(u) && isB(u) && u.k !== 'bell').length, size = army().filter(u => !B.fieldAt(b, u.x, u.y)).length /* guards on essence fields do not count */, hand = P.hand.concat(P.kept || []);
+      if (!P.shop && b.round > 6 && P.essence >= 9 && hand.some(k => CARDS[k].kind === 'spell')) { go({ a: 'shop' }, 1); continue; }
+      let top = null;
+      for (const k of hand) {
+        const c = CARDS[k]; if (c.cost > P.essence) continue; let at = null, v = 0;
+        if (c.kind === 'spell') { if (!P.shop) continue; for (const u of b.units.filter(u => foe(u) && u.k !== 'bell').slice(0, 30)) for (const rot of [0, 1]) { const w = hurtBy(k, u.x, u.y, rot) / c.cost; if (w > 7 && w * 1.2 > v) { v = w * 1.2; at = [u.x, u.y, rot]; } } }
+        else {
+          const l = B.placeable(b, seat, k); if (!l.length) continue;
+          if (c.kind === 'building') { const f = l.filter(c => !M.seats[seat].has.has(c.join())); if (!f.length || towers) continue; f.sort((p, q) => (toBell.get(p.join()) || 99) - (toBell.get(q.join()) || 99)); at = f[0]; v = 6 + rnd() * 5; }
+          else { if (size > 10 + 4 * b.siege) continue; const f = l.map(c => [c, (toBell.get(c.join()) || 99) + rnd() * 5]).sort((p, q) => p[1] - q[1]); at = f[0][0]; v = 5 + rnd() * 5 + (open > size / 2 && (c.cost < 4 || k === 'digger') ? 4 : 0) + (c.siege || k === 'ram' ? Q.siege * Math.min(5, walls * .8) : 0) + (size > 5 ? c.cost * .7 : 0); }
+        }
+        if (at && v > (top ? top.v : 0)) top = { k, at, v };
+      }
+      if (!top) break; if (CARDS[top.k].kind === 'building') towers++; const i = P.kept === top.k ? 5 : P.hand.indexOf(top.k); if (!go({ a: 'card', i, x: top.at[0], y: top.at[1], rot: top.at[2] || 0 }, 1)) break;
+      if (P.essence < 4 && rnd() < .5) break; // it does not always spend the last bit
+    }
+    if (!P.kept && b.round > 3 && P.essence >= 2) { const i = P.hand.findIndex(k => CARDS[k].cost >= 6 && CARDS[k].cost > P.essence); if (i >= 0) go({ a: 'keep', i }); } // a dear card waits in the save slot, so that the hand goes on
+
+    /* orders: who goes where */
+    const goal = new Map(), free = new Set(army().filter(u => !u.stun).map(u => u.id)), of = id => b.units.find(u => u.id === id);
+    for (const w of outer) { const u = on(w); if (u && u.o === seat) { free.delete(u.id); goal.set(u.id, { stay: true }); } }
+    const jobs = outer.filter(w => { const u = on(w); return !u || foe(u); }).map(w => ({ w, D: field([[w[0], w[1]]]), foe: on(w) })), pairs = [];
+    for (const j of jobs) for (const id of free) { const u = of(id); if (CARDS[u.k].siege || u.k === 'ram' || CARDS[u.k].cost > 5) continue; pairs.push([far(j.D, u) / Math.max(1, CARDS[u.k].move) - j.w[2] * 1.5 - (j.foe ? 1 : 0) + (CARDS[u.k].siege || u.k === 'ram' ? 8 : 0) + CARDS[u.k].cost * .4, j, id]); }
+    pairs.sort((p, q) => p[0] - q[0]); const sent = new Map(); let left = Math.ceil(free.size * (b.round > 8 ? Q.share : Math.max(.6, Q.share)));
+    for (const [, j, id] of pairs) { if (!left || !free.has(id)) continue; const n = sent.get(j) || 0; if (n >= (j.foe ? 3 : 1)) continue; sent.set(j, n + 1); free.delete(id); goal.set(id, j); left--; }
+
+    const worth = (u, t) => { const d = B.power(b, u, t), kill = d >= t.hp, w = B.fieldAt(b, t.x, t.y); return (t.k === 'bell' ? 9 : isB(t) ? (CARDS[u.k].siege || u.k === 'ram' ? 5 : 2) + (t.dmg || 0) / 10 : 5 + (t.dmg || 0) / 8 + (w ? 2 * w[2] : 0)) * (kill ? 2 : .5 + d / t.hp * .5); };
+    const best = u => { let r = null, v = 0; if (!CARDS[u.k].dmg && !CARDS[u.k].boom) return null; for (const t of B.targets(b, u)) { if (t.k === 'rock' || !foe(t)) continue; const w = worth(u, t); if (w > v) { v = w; r = t; } } return r && { t: r, v }; };
+    const from = (u, x, y) => { const f = [u.x, u.y]; u.x = x; u.y = y; const h = best(u); u.x = f[0]; u.y = f[1]; return h; };
+    const done = new Set();
+    for (let n = 0; n < 60 && b.winner == null && B.actsLeft(b) > 0; n++) {
+      /* the best thing anybody can do now */
+      let top = null;
+      for (const u of army()) {
+        if (done.has(u.id) || u.stun) continue; const g = goal.get(u.id), hit = B.hitsLeft(b, u) > 0 ? best(u) : null; if (hit && (!top || hit.v + 4 > top.v)) top = { u, v: hit.v + 4, hit: hit.t }; if (g && g.stay) continue;
+        const D = g ? g.D : toBell, here = far(D, u), left = B.actsLeft(b), alone = !g && Q.pack && army().filter(v => v !== u && !(goal.get(v.id) || {}).stay && far(toBell, v) <= here + 2).length < Q.pack; /* nobody runs into the camp alone: they gather in front of it first */
+        for (const [k, p] of B.moves(b, u)) { if (p.into || p.push2) continue; const [x, y] = k.split(',').map(Number), step = here - (D.get(k) ?? 99); if (alone && step > 0 && (toBell.get(k) ?? 99) < 9) continue; const h = left > 1 && !hit ? from(u, x, y) : null, v = (h ? h.v * .9 : 0) + step * 1.6 * Q.bold + (g && D.get(k) === 0 ? 6 * g.w[2] : 0) + (g ? .8 : Math.max(0, 8 - (toBell.get(k) ?? 99)) * .3) + (step > 0 ? 1 : 0) - (hit ? 4 : 0); if (v > .4 && (!top || v > top.v)) top = { u, v, to: [x, y] }; }
+        if (!hit && (!top || top.v < 1.5)) { const rock = B.hitsLeft(b, u) > 0 && B.targets(b, u).find(t => t.k === 'rock' && (D.get(key(t.x, t.y)) ?? 99) < here); if (rock) top = { u, v: 1.5, hit: rock }; }
+      }
+      if (!top) break; if (!go(top.to ? { a: 'move', id: top.u.id, x: top.to[0], y: top.to[1] } : { a: 'hit', id: top.u.id, to: top.hit.id })) done.add(top.u.id);
+    }
+    if (sim) sim.b = b; return out;
+  }
+  /* it plays its turn in its head in several ways, everything that would shoot back included, and takes the best one: bell first, then essence fields, then troops traded well */
+  const STYLES = [{ share: .4, siege: 1, pack: 0, bold: 1 }, { share: .4, siege: 1, pack: 3, bold: 1 }, { share: .8, siege: .5, pack: 3, bold: 1 }, { share: .15, siege: 1.5, pack: 0, bold: 1.6 }, { share: .25, siege: 1.5, pack: 4, bold: 1.2 }, { share: .6, siege: 1, pack: 2, bold: .6 }, { share: .1, siege: 1, pack: 0, bold: 2.2 }, { share: .5, siege: 1.2, pack: 5, bold: 1 }];
+  function* hordeTurn(b, seat, late = () => false) {
+    const M = MAPS[b.map], bell0 = b.units.find(u => u.k === 'bell' && u.o >= 0 && u.o !== seat), mine = b.units.filter(u => u.o === seat && !isB(u)).length; let top = null;
+    const rate = t => {
+      if (t.winner != null) return t.winner === B.side(t, seat) ? 1e6 : -1e6; let v = 0; const bell = t.units.find(u => u.k === 'bell' && u.o >= 0 && foes(t, u.o, seat)); if (!bell) return 0;
+      for (const u of t.units) { if (u.k === 'rock' || u.k === 'bell') continue; const c = CARDS[u.k], own = u.o === seat, w = B.fieldAt(t, u.x, u.y), field = w && u.k !== 'wall' ? w[2] * (u.k === 'digger' ? 26 : 16) : 0, d = Math.max(Math.abs(u.x - bell.x), Math.abs(u.y - bell.y));
+        if (own) v += isB(u) ? u.hp * .3 : u.hp * .6 + u.dmg * .8 + 4 + field + (field ? 0 : (28 - Math.min(28, d)) * 1.5); else v -= isB(u) ? u.hp * .55 + (u.dmg || 0) : u.hp * .9 + u.dmg * 1.2 + 10 + field + (c && c.cost || 0) * 2; }
+      return v - bell.hp * 5 + t.players[seat].essence * 1.2;
+    };
+    for (let n = 0; n < STYLES.length * 2; n++) { if (top && late()) break; const s = {}, list = horde(b, seat, Math.random, STYLES[n % STYLES.length], s), v = s.b ? rate(s.b) : -1e5; if (!top || v > top.v) top = { v, list }; yield; }
+    return top.list;
+  }
   const run = g => { for (;;) { const r = g.next(); if (r.done) return r.value; } }, plan = (b, seat, skill) => run(turn(b, seat, skill));
 
   /* ---- time ---- how long a person would look before doing this, in ms. what: the decision, was: the command before it, share: 1 with much time on the clock, less with little */
@@ -227,6 +296,6 @@
   }
   /* how much of that time it takes when its clock says: left ms for the rest of the battle (null: no clock) */
   const share = (b, left) => left == null ? 1 : Math.max(.06, Math.min(1, (left / Math.max(14, 50 - b.round) - 4500) / 8500)); // about 4.5 s of a turn go by while troops walk and shoot
-  const api = { Q: BASE, MQ, STRENGTH, TIERS, MOODS, MOODS_M, PARTNERS, deck, plan, turn, search, share, run, value, scene, ideas, pause, SKILL, IDEAS, worth }; B.think = (b, seat, save) => run(search(b, seat, { ...SKILL.hard, cards: save ? 0 : 99 }, 0, BASE)).m;
+  const api = { horde, hordeTurn, Q: BASE, MQ, STRENGTH, TIERS, MOODS, MOODS_M, PARTNERS, deck, plan, turn, search, share, run, value, scene, ideas, pause, SKILL, IDEAS, worth }; B.think = (b, seat, save) => run(search(b, seat, { ...SKILL.hard, cards: save ? 0 : 99 }, 0, BASE)).m;
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWBot = api;
 })(typeof self !== 'undefined' ? self : this);

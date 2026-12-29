@@ -1,6 +1,6 @@
 /* Magic and War: screens. Talks to the server, or to the in-browser preview if preview.js is loaded. */
 {
-  const War = MWWar, { MODES, TIMES, LEVELS, THEMES, CRESTS, PARTY_MAX } = MW, $ = i => document.getElementById(i), PC = matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches, MK = Object.keys(MODES).filter(k => PC || !MODES[k].gm); // the game master's screen is made for a computer
+  const War = MWWar, { MODES, TIMES, LEVELS, THEMES, CRESTS, PARTY_MAX } = MW, $ = i => document.getElementById(i), PC = matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches, MK = Object.keys(MODES).filter(k => !MODES[k].alone && (PC || !MODES[k].gm)); // the game master's screen is made for a computer
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const mem = { get(k) { try { return localStorage.getItem('mw_' + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('mw_' + k, v); } catch (e) { } } };
   const seen = {}, put = (id, h) => { if (seen[id] !== h) { seen[id] = h; $(id).innerHTML = h; return true; } return false; };
@@ -50,6 +50,7 @@
     if (sheet) show(sheet, false); sheet = id; tabSet(id === 'deck' ? 'deck' : ''); if (!id) return; show(id, true);
     if (id === 'name') { $('nm').value = me.name; pick = me.crest; taps = []; $('nameT').textContent = me.name ? 'Name and crest' : 'Choose your name'; $('nameGo').textContent = me.name ? 'Save' : 'Enter'; $('name').querySelector('[data-close]').hidden = !me.name; crests(); }
     if (id === 'create') { $('rn').value = me.name + "'s room"; if (S && S.party && S.party.members.length > 2 && cMode === 'duel') cMode = S.party.members.length === 3 ? 'three' : 'teams'; creator(); }
+    if (id === 'siege') { maps('gMap', cMap); const l = [['Solo', ''], ['duo', 2], ['trio', 3]].map(([t, k]) => { let n = 0; try { n = +localStorage.getItem('mw_siege' + k) || 0; } catch (e) { } return n ? `${t} ${n}` : ''; }).filter(Boolean); $('siegeR').textContent = l.length ? `Your records in rounds: ${l.join(', ')}` : 'No record yet'; }
     if (id === 'solo') { picker('sTime', cTime); levels(); maps('sMap', cMap); } if (id === 'side') $('sideFind').value = ''; if (id === 'deck') { draft = decks[slot].slice(); swap = null; look = innerWidth > innerHeight ? draft[0] : null; tab = 'all'; deck(); $('all').scrollTop = 0; }
     if (S) draw(); if (matchMedia('(hover:hover)').matches) { const i = $(id).querySelector('input'); if (i) i.focus(); }
   }
@@ -122,7 +123,7 @@
   const thumb = m => m === 'random' ? '<b class="q">?</b>' : `<img src="maps/t${m}.webp" alt="">`;
   const CLOCK = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.500"/><path d="M12 8v5l3.500 2M9 2h6"/></svg>';
   function room(r, my) {
-    if (sheet === 'create' || sheet === 'solo' || sheet === 'join' || sheet === 'grp' || (r.war && sheet)) openSheet(null);
+    if (sheet === 'create' || sheet === 'solo' || sheet === 'siege' || sheet === 'join' || sheet === 'grp' || (r.war && sheet)) openSheet(null);
     const host = r.host === my.id, wait = r.phase === 'waiting', mine = r.slots.find(s => s && s.id === my.id);
     $('rName').textContent = r.name; $('rMode').className = 'arrow' + (host ? '' : ' ro'); put('rMode', arrows(r.mode, host));
     if (sheet === 'map') { if (host) maps('rMap', r.map); else openSheet(null); } if (sheet === 'time') { if (host) picker('rTime', r.time); else openSheet(null); } put('rKeys', (r.gm ? `<span class="pill gmp">${Art.badge(r.gm.crest)}<span>${r.gm.id === my.id ? 'You are the Game Master' : 'Game Master ' + esc(r.gm.name)}</span></span>` : '') + (host ? `<button class="pill mp" data-sheet="map" aria-label="Map ${mapName(r.map)}, change">${thumb(r.map)}<span>${mapName(r.map)}</span></button>` : `<span class="pill mp">${thumb(r.map)}<span>${mapName(r.map)}</span></span>`) + (host ? `<button class="pill clock" data-sheet="time" aria-label="Thinking time ${TIMES[r.time].name}, change">${CLOCK}${TIMES[r.time].name}</button>` : `<span class="pill clock">${CLOCK}${TIMES[r.time].name}</span>`) + `<button class="pill" data-copy="${r.code}" aria-label="Copy room code ${r.code}"><span class="cw">Code</span> <span class="code">${r.code}</span></button>` + (host ? `<button class="pill pub" data-open="${r.open ? 0 : 1}" aria-label="Switch to ${r.open ? 'private' : 'public'}">${r.open ? 'Public' : 'Private'}</button>` : `<span class="pill pub">${r.open ? 'Public' : 'Private'}</span>`));
@@ -153,10 +154,11 @@
     else if (d.join) send({ type: 'join', code: d.join });
     else if (d.invite) send({ type: 'invite', id: d.invite });
     else if (d.copy) copy(d.copy);
+    else if (d.room) { openSheet(null); send({ type: 'create', mode: d.room, time: cTime, map: cMap, open: true, name: me.name + "'s room" }); }
     else if (d.solo) { openSheet(null); send({ type: 'solo', mode: d.solo, time: cTime, level: cLevel, map: cMap }); }
     else if (d.level) { cLevel = d.level; mem.set('level', cLevel); levels(); $('sLevel').querySelector(`[data-level=${cLevel}]`).focus(); }
     else if (d.time) { cTime = d.time; mem.set('time', cTime); if (sheet === 'time') { send({ type: 'time', time: d.time }); openSheet(null); } else { creator(); picker('sTime', cTime); $(sheet).querySelector(`[data-time="${cTime}"]`).focus(); } }
-    else if (d.map) { cMap = d.map; mem.set('map', cMap); if (sheet === 'map') { send({ type: 'map', map: cMap }); openSheet(null); } else { maps(sheet === 'solo' ? 'sMap' : 'cMap', cMap); $(sheet).querySelector(`[data-map="${cMap}"]`).focus({ preventScroll: true }); } }
+    else if (d.map) { cMap = d.map; mem.set('map', cMap); if (sheet === 'map') { send({ type: 'map', map: cMap }); openSheet(null); } else { maps(sheet === 'solo' ? 'sMap' : sheet === 'siege' ? 'gMap' : 'cMap', cMap); $(sheet).querySelector(`[data-map="${cMap}"]`).focus({ preventScroll: true }); } }
     else if (d.do) send({ type: d.do });
     else if (d.yes) send({ type: 'answer', code: d.yes, yes: true });
     else if (d.no) send({ type: 'answer', code: d.no });

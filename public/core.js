@@ -6,6 +6,9 @@
     ffa: { name: 'Free for all', size: 4, min: 2, teams: false, text: 'Up to four, last bell standing' },
     three: { name: 'One vs one vs one', size: 3, min: 3, teams: false, text: 'Three players, last bell standing' },
     teams: { name: 'Two against two', size: 4, min: 4, teams: true, text: 'Two teams, one bell each. You share your essence income' },
+    siege: { name: 'Survival', size: 1, min: 1, teams: false, alone: true, siege: true, text: 'You against the Dark Castle. Hold out as long as you can' },
+    siege2: { name: 'Survival duo', size: 2, min: 2, teams: false, siege: true, text: 'Two defend one bell against the Dark Castle. Everybody lives on the essence he holds himself' },
+    siege3: { name: 'Survival trio', size: 3, min: 3, teams: false, siege: true, text: 'Three defend one bell against the Dark Castle. Everybody lives on the essence he holds himself' },
     master1: { name: 'Game Master 1v1', size: 2, min: 2, teams: false, gm: true, duel: true, text: 'A duel of two others. You host, watch and see both decks' },
     master: { name: 'Game Master', size: 4, min: 2, teams: false, gm: true, text: 'Free for all for up to four. You host, watch and see every deck' }
   };
@@ -72,23 +75,23 @@
     }
     do_create(p, m) {
       if (!this.mayMove(p)) return;
-      const mode = Object.hasOwn(MODES, m.mode) ? m.mode : 'duel', crew = this.group(p);
+      const mode = Object.hasOwn(MODES, m.mode) && (!MODES[m.mode].alone || m.alone) ? m.mode : 'duel', crew = this.group(p);
       if (crew.length > MODES[mode].size + (MODES[mode].gm ? 1 : 0)) return this.fail(p, `Your group has ${crew.length} players. ${MODES[mode].name} only fits ${MODES[mode].size}.`);
       const r = { code: this.code(), name: clean(m.name, 24) || p.name + "'s room", mode, time: timeOf(m.time), map: mapOf(m.map), open: m.open !== false, host: p.id, gm: null, gmReady: false, phase: 'waiting', slots: Array(MODES[mode].size).fill(null), chat: [], at: ++this.n, timer: null, left: 0 };
       this.rooms.set(r.code, r); crew.forEach(q => this.enter(q, r));
     }
     do_solo(p, m) {
       if (p.party && this.parties.get(p.party).members.length > 1) return this.fail(p, 'Leave your group first to practise alone.');
-      this.do_create(p, { mode: Object.hasOwn(MODES, m.mode) && !MODES[m.mode].gm ? m.mode : 'duel', time: m.time, map: m.map, open: false, name: 'Practice' }); const r = this.mine(p); if (!r) return;
+      this.do_create(p, { mode: Object.hasOwn(MODES, m.mode) && !MODES[m.mode].gm ? m.mode : 'duel', time: m.time, map: m.map, open: false, alone: true, name: 'Practice' }); const r = this.mine(p); if (!r) return;
       r.level = Object.hasOwn(LEVELS, m.level) ? m.level : 'normal'; r.solo = true; for (let i = 1; i < r.slots.length; i++) this.do_bot(p, { slot: i }); this.fight(r);
     }
     /* battles */
     fight(r) {
       clearInterval(r.timer); r.timer = null; r.phase = 'battle'; r.left = 0;
       const used = [], ideas = [];
-      r.war = War.make(MODES[r.mode].duel ? 'duel' : r.mode === 'teams' ? 'team' : r.mode === 'three' ? 'tri' : 'quad', r.slots.map((s, i) => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), ideas[i] = d.idea, d))(Bot.deck(Math.random, used, r.mode === 'teams' ? ideas[i ^ 1] : null, s.level || r.level || 'normal')) } : this.players.get(s.id)), Math.random, r.mode === 'teams' ? [0, 0, 1, 1] : null);
+      const siege = MODES[r.mode].siege, castle = l => [0, 1, 2].map(i => l[i] || null).concat({ name: 'Dark Castle', crest: 'eye', horde: true }); r.war = War.make(siege ? 'siege' : MODES[r.mode].duel ? 'duel' : r.mode === 'teams' ? 'team' : r.mode === 'three' ? 'tri' : 'quad', (siege ? castle : l => l)(r.slots.map((s, i) => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), ideas[i] = d.idea, d))(Bot.deck(Math.random, used, r.mode === 'teams' ? ideas[i ^ 1] : null, s.level || r.level || 'normal')) } : this.players.get(s.id))), Math.random, siege ? [0, 0, 0, 1] : r.mode === 'teams' ? [0, 0, 1, 1] : null);
       if (r.map !== 'random') r.war.theme = +r.map;
-      r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot, level: s.level, picked: s.picked } : { id: '', bot: true }); const ms = TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.war.prize = TIMES[r.time].prize; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
+      r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot, level: s.level, picked: s.picked } : { id: '', bot: true }); while (siege && r.seats.length < 4) r.seats.push({ id: '', bot: true }); const ms = siege ? 0 : TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.war.prize = TIMES[r.time].prize; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
     }
     clock(r) {
       clearTimeout(r.tick); const b = r.war, now = Date.now(), was = r.run; if (!b) return;
@@ -97,15 +100,15 @@
       if (b.winner != null) return; const seat = b.turn, mark = b.round + ':' + b.turn, fresh = r.mark !== mark;
       // r.free: when everything that happened so far has been seen. A player's clock starts once the turns of the others have been seen (at most 8 s) or with his first move, and then runs without a break,
       // also during his own moves; before, every move added its own pause and the clock of a fast player hardly ever ran. Bots do not pay for the pauses they make for the others to watch
-      const T = b.events.filter(e => e.n > r.evN && e.t === 'turn').pop(), after = T ? War.span(b, T.n) : 0, banner = T ? War.SEEN.turn * War.RULES.pace : 0, ms = War.span(b, r.evN), bot = r.seats[seat].bot; r.evN = b.n; if (was && !r.seats[was.seat].bot) r.free = now; /* who plays has seen what came before */ r.free = Math.min(now + 16000, Math.max(now, r.free || 0) + ms); r.mark = mark; const start = bot ? r.free : Math.min(r.free, now + 8000);
+      const T = b.events.filter(e => e.n > r.evN && e.t === 'turn').pop(), after = T ? War.span(b, T.n) : 0, banner = T ? War.SEEN.turn * War.RULES.pace : 0, quick = b.players[seat].horde && !fresh ? .65 : 1 /* the army of the castle is shown faster */, ms = War.span(b, r.evN) * quick, bot = r.seats[seat].bot; r.evN = b.n; if (was && !r.seats[was.seat].bot) r.free = now; /* who plays has seen what came before */ r.free = Math.min(now + 16000, Math.max(now, r.free || 0) + ms); r.mark = mark; const start = bot ? r.free : Math.min(r.free, now + 8000);
       if (r.clocks) { /* a player can act as soon as his turn is announced, so the announcement counts already */ const cap = t => Math.max(now, Math.min(t, now + 8000)), first = fresh || !was; r.run = { seat, from: bot ? start : first ? cap(r.free - banner) : now, open: first && !bot ? cap(r.free - banner - after) : null }; r.ends = r.run.from + r.clocks[seat]; } else r.ends = fresh ? start + War.RULES.turn * 1000 : (bot ? r.ends + ms : r.ends) + more;
       r.tick = setTimeout(() => { if (r.war !== b || b.winner != null || mark !== b.round + ':' + b.turn) return; War.act(b, seat, r.clocks ? { a: 'giveup', why: 'time' } : { a: 'end' }); this.clock(r); this.push(); }, Math.max(0, r.ends - now) + 60);
       if (fresh) { clearTimeout(r.botT); if (r.seats[seat].bot) this.brain(r, b, seat); }
     }
     /* a computer player's turn: it looks at the map, makes up a plan for the whole turn (bit by bit, so the server never stands still) and then plays it with the pauses a person needs */
     brain(r, b, seat) {
-      const friend = r.seats.some((s, i) => !s.bot && !War.foes(b, i, seat)), skill = Bot.SKILL[friend && r.solo && !r.seats[seat].picked ? 'hard' : r.seats[seat].level || r.level || 'normal'], pace = this.pace / 1300, on = () => r.war === b && b.winner == null && b.turn === seat, t0 = Date.now(), think = Bot.turn(b, seat, skill, () => Date.now() - t0 > (skill.time || 3500) * pace); let list = null, was = null, n = 0;
-      const share = Bot.share(b, r.clocks ? r.clocks[seat] * 60000 / this.minute : null) * pace * (b.players.length > 2 ? .7 : 1), later = (f, ms) => { r.botT = setTimeout(f, ms); };
+      const friend = r.seats.some((s, i) => !s.bot && !War.foes(b, i, seat)), skill = Bot.SKILL[friend && r.solo && !r.seats[seat].picked ? 'hard' : r.seats[seat].level || r.level || 'normal'], pace = this.pace / 1300, on = () => r.war === b && b.winner == null && b.turn === seat, t0 = Date.now(), horde = b.players[seat].horde, think = horde ? Bot.hordeTurn(b, seat, () => Date.now() - t0 > 900 * pace) : Bot.turn(b, seat, skill, () => Date.now() - t0 > (skill.time || 3500) * pace); let list = null, was = null, n = 0;
+      const share = Bot.share(b, r.clocks ? r.clocks[seat] * 60000 / this.minute : null) * pace * (horde ? .12 : b.players.length > 2 ? .7 : 1), later = (f, ms) => { r.botT = setTimeout(f, ms); };
       const mull = () => { if (!on()) return; const s = Date.now(); for (;;) { const x = think.next(); if (x.done) { list = x.value; const left = r.clocks ? r.clocks[seat] * 60000 / this.minute : 1e6; if (left < 60000) list = list.slice(0, left < 20000 ? 1 : left < 40000 ? 2 : 3); break; } if (Date.now() - s >= 6) return later(mull, 20 * pace); } next(t0); };
       const next = since => { const w = list[n] || { m: { a: 'end' }, lead: 9 }; later(() => play(w), Math.max(0, Math.max(r.free, since) - Date.now() + Bot.pause(b, w, was, share))); };
       const play = w => { if (!on()) return; n++; was = w.m; const mark = r.mark; if (War.act(b, seat, w.m)) War.act(b, seat, { a: 'end' }); this.clock(r); this.push(); if (r.mark === mark && b.winner == null) next(0); };
@@ -193,7 +196,7 @@
     unready(r) { r.gmReady = false; r.slots.forEach(s => { if (s && !s.bot) s.ready = false; }); }
     stop(r) { clearInterval(r.timer); clearTimeout(r.tick); clearTimeout(r.botT); r.timer = null; r.war = null; }
     reset(r) { this.stop(r); r.phase = 'waiting'; r.left = 0; this.unready(r); }
-    do_back(p) { const r = this.mine(p); if (r && r.phase === 'battle' && (!r.war || r.war.winner != null)) this.reset(r); }
+    do_back(p) { const r = this.mine(p); if (r && r.phase === 'battle' && (!r.war || r.war.winner != null)) { if (MODES[r.mode].siege && r.solo) this.fight(r); else this.reset(r); } } // survival starts again at once
     check(r) {
       const s = r.slots.filter(Boolean), go = s.length >= MODES[r.mode].min && s.every(x => x.ready) && (!r.gm || r.gmReady);
       if (go && r.phase === 'waiting') {
