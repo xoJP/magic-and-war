@@ -7,8 +7,8 @@
     three: { name: 'One vs one vs one', size: 3, min: 3, teams: false, text: 'Three players, last bell standing' },
     teams: { name: 'Two against two', size: 4, min: 4, teams: true, text: 'Two teams, one bell each. You share your essence income' },
     siege: { name: 'Survival', size: 1, min: 1, teams: false, alone: true, siege: true, text: 'You against the Dark Castle. Hold out as long as you can' },
-    siege2: { name: 'Survival duo', size: 2, min: 2, teams: false, siege: true, text: 'Two defend one bell against the Dark Castle. Everybody lives on the essence he holds himself' },
-    siege3: { name: 'Survival trio', size: 3, min: 3, teams: false, siege: true, text: 'Three defend one bell against the Dark Castle. Everybody lives on the essence he holds himself' },
+    siege2: { name: 'Survival duo', size: 2, min: 2, teams: false, siege: true, text: 'Two defend one bell against the Dark Castle. Every field one of you holds gives essence to all of you' },
+    siege3: { name: 'Survival trio', size: 3, min: 3, teams: false, siege: true, text: 'Three defend one bell against the Dark Castle. Every field one of you holds gives essence to all of you' },
     master1: { name: 'Game Master 1v1', size: 2, min: 2, teams: false, gm: true, duel: true, text: 'A duel of two others. You host, watch and see both decks' },
     master: { name: 'Game Master', size: 4, min: 2, teams: false, gm: true, text: 'Free for all for up to four. You host, watch and see every deck' }
   };

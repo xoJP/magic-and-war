@@ -58,7 +58,7 @@
     necro: T('Necromancer', 6, 20, 5, { range: 2, air: true, text: 'Every troop that falls within 3 fields of him, yours or theirs, rises as a Skeleton for you.' }),
     skeleton: T('Skeleton', 0, 10, 10, { token: true, text: 'Raised by a Necromancer. It does not rise twice.' }),
     builder: T('Master Builder', 5, 20, 5, { text: 'Builds anywhere: you can put walls and towers on the 8 fields around him, on the whole map. Walls cost double where you could not build them without him.' }),
-    alpha: T('Pack Leader', 6, 35, 10, { move: 2, beast: 1, text: '5 more damage for every other beast you have on the map, but never more than 30 in all, boosts included.' }),
+    alpha: T('Pack Leader', 6, 35, 10, { move: 2, beast: 1, text: '5 more damage for every other beast you have on the map, but never more than 30 in all, boosts included. In Survival, those of the Dark Castle get 10 more at most.' }),
     archmage: T('Archmage', 8, 15, 10, { range: 2, air: true, text: 'Every spell you cast makes him stronger for good. The dearer the spell, the more he gets: from 5 life for a Tornado up to 15 life and 5 damage for an Inferno.' }),
     ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, low: true, noBook: true, text: 'Crawls like a snake and attacks only from its head.' }),
     black: T('Black Knight', 7, 50, 15, { move: 2, text: 'Every kill heals it by half of the full life of its victim, up to 20 life in total.' }),
@@ -202,7 +202,7 @@
     ev(b, 'spawn', { id: u.id, x, y }); return u;
   }
   /* the Pack Leader is as strong as his pack; the Archmage grows with every spell, by what it costs: [life, damage] */
-  const lore = c => [[5, 0], [10, 0], [5, 5], [10, 5], [15, 5]][Math.max(2, Math.min(6, c)) - 2], pack = (b, u) => u.k === 'alpha' ? Math.min(20, 5 * b.units.filter(t => t !== u && t.o === u.o && card(t).beast).length) : 0;
+  const lore = c => [[5, 0], [10, 0], [5, 5], [10, 5], [15, 5]][Math.max(2, Math.min(6, c)) - 2], pack = (b, u) => u.k === 'alpha' ? Math.min(b.players[u.o].horde ? 10 : 20, 5 * b.units.filter(t => t !== u && t.o === u.o && card(t).beast).length) : 0;
   /* the ram only builds up against one building (prey); on another one it starts again. t: what it is about to hit, without t the building it is working on */
   const swing = (b, u, t) => u.hits && (t ? t.id === u.prey : b.units.some(v => v.id === u.prey)) ? Math.min(u.hits, 3) : 0;
   const power = (b, u, t) => u.k === 'ram' ? CARDS.ram.ramp[swing(b, u, t)] + u.dmg - 15 : u.k === 'waxarmy' ? count(b, u) * (u.kb ? 6 : 5) + u.dmg - 25 : u.k === 'alpha' ? Math.min(30, u.dmg + pack(b, u)) : u.dmg + (u.kb && WAXDMG[u.k] || 0);
@@ -305,7 +305,7 @@
   /* with a shared base both partners get everything the two of them hold together */
   /* a digger works three essence rounds on his field and sleeps through the fourth. extra: what a unit adds to its essence field right now */
   const asleep = u => u.k === 'digger' && (u.dug || 0) % 4 === 3, extra = u => (u.k === 'digger' ? asleep(u) ? 0 : 1 : 0) + (card(u).gain || 0);
-  const crew = (b, o) => MAPS[b.map].shared ? [o].concat(mates(b, o)) : [o], sources = (b, o) => b.players[o].out ? [] : b.siege ? /* survival: everybody gets the two fields of the camp (the castle the four in its yard), and outside only what his own troops hold */ MAPS[b.map].wells.filter(w => homeOf(b, w) === (o < 3 ? 0 : 3)).map(w => w.slice()).concat(outside(b, u => u.o === o)) : MAPS[b.map].wells.filter(w => (h => h >= 0 && (h === o || MAPS[b.map].shared && !foes(b, h, o)))(homeOf(b, w))).map(w => [w[0], w[1], w[2]]).concat(outside(b, u => crew(b, o).includes(u.o)));
+  const crew = (b, o) => MAPS[b.map].shared ? [o].concat(mates(b, o)) : [o], sources = (b, o) => b.players[o].out ? [] : b.siege ? /* survival: everybody gets the two fields of the camp (the castle the four in its yard), and outside everything the whole team holds: each defender gets all of it */ MAPS[b.map].wells.filter(w => homeOf(b, w) === (o < 3 ? 0 : 3)).map(w => w.slice()).concat(outside(b, u => (u.o === 3) === (o === 3))) : MAPS[b.map].wells.filter(w => (h => h >= 0 && (h === o || MAPS[b.map].shared && !foes(b, h, o)))(homeOf(b, w))).map(w => [w[0], w[1], w[2]]).concat(outside(b, u => crew(b, o).includes(u.o)));
   const outside = (b, own) => b.units.filter(u => own(u) && u.k !== 'wall' && u.k !== 'bell').flatMap(u => cells(u).map((c, i) => [u, c, i])).map(([u, c, i]) => { const w = fieldAt(b, c[0], c[1]); return [c[0], c[1], (w ? w[2] + (u.k === 'digger' ? extra(u) : 0) : 0) + (i ? 0 : card(u).gain || 0)]; }).filter(q => q[2]);
   const income = (b, o) => sources(b, o).reduce((s, q) => s + q[2], 0), untilEssence = b => RULES.every - (b.round - 1) % RULES.every;
 
@@ -382,7 +382,7 @@
     if (!u || isB(u)) return; for (const w of b.units.filter(w => isB(w) && w.dmg > 0 && !tired(w) && !w.stun && foes(b, w.o, u.o))) { if (b.winner != null || !b.units.includes(u)) return; if (!b.units.includes(w) || !inReach(b, w, u) || !canPay(b, w)) continue; tire(w); pay(b, w); fire(b, w, [u].concat(card(w).all ? b.units.filter(t => t !== u && !isB(t) && inReach(b, w, t)) : [])); }
   }
   /* survival: on top of the fields it holds, the castle gets essence every turn, more and more, and more actions. Every ten rounds its new troops get stronger */
-  const hordeRank = r => Math.floor((r - 1) / 10), hordeIncome = b => (1.5 + b.round * .3 + Math.max(0, b.round - 15) * .3) * (1 + .9 * (b.siege - 1)), five = v => Math.round(v / 5) * 5;
+  const hordeRank = r => Math.floor((r - 1) / 10), hordeIncome = b => .9 * (1.5 + b.round * .3 + Math.max(0, b.round - 15) * .3) * (1 + .9 * (b.siege - 1)), five = v => Math.round(v / 5) * 5;
   function endTurn(b) {
     /* survival with two or three: the castle answers after every single defender. Each of its troops still walks and attacks only once per round, so it keeps what they did (P.did) until the round is over */
     const o = b.turn, H = b.siege && b.players[3], line = b.siege ? [0, 1, 2].filter(i => !b.players[i].out) : null, more = o === 3 && line && line.find(i => i > H.after);
