@@ -92,13 +92,13 @@
     }
     clock(r) {
       clearTimeout(r.tick); const b = r.war, now = Date.now(), was = r.run; if (!b) return;
-      if (r.clocks && r.run) { r.clocks[r.run.seat] = Math.max(0, r.clocks[r.run.seat] - Math.max(0, now - r.run.from)); r.run = null; }
+      if (r.clocks && r.run) { const q = r.run, skipped = q.open != null && r.mark !== b.round + ':' + b.turn; /* who passes without doing anything pays from the moment the turn was his, down to the fraction of a second: nobody can pass for free forever */ r.clocks[q.seat] = Math.max(0, r.clocks[q.seat] - Math.max(0, now - (skipped ? Math.min(q.open, q.from) : q.from))); r.run = null; }
       let more = 0; for (const e of b.events) if (e.n > r.evN && e.t === 'prize') { const p = e.s * this.minute / 60; if (r.clocks) r.clocks[e.o] += p; else if (e.o === b.turn) more += p; }
       if (b.winner != null) return; const seat = b.turn, mark = b.round + ':' + b.turn, fresh = r.mark !== mark;
       // r.free: when everything that happened so far has been seen. A player's clock starts once the turns of the others have been seen (at most 8 s) or with his first move, and then runs without a break,
       // also during his own moves; before, every move added its own pause and the clock of a fast player hardly ever ran. Bots do not pay for the pauses they make for the others to watch
-      const ms = War.span(b, r.evN), bot = r.seats[seat].bot; r.evN = b.n; if (was && !r.seats[was.seat].bot) r.free = now; /* who plays has seen what came before */ r.free = Math.min(now + 16000, Math.max(now, r.free || 0) + ms); r.mark = mark; const start = bot ? r.free : Math.min(r.free, now + 8000);
-      if (r.clocks) { r.run = { seat, from: fresh || bot || !was ? start : now }; r.ends = r.run.from + r.clocks[seat]; } else r.ends = fresh ? start + War.RULES.turn * 1000 : (bot ? r.ends + ms : r.ends) + more;
+      const T = b.events.filter(e => e.n > r.evN && e.t === 'turn').pop(), after = T ? War.span(b, T.n) : 0, banner = T ? War.SEEN.turn * War.RULES.pace : 0, ms = War.span(b, r.evN), bot = r.seats[seat].bot; r.evN = b.n; if (was && !r.seats[was.seat].bot) r.free = now; /* who plays has seen what came before */ r.free = Math.min(now + 16000, Math.max(now, r.free || 0) + ms); r.mark = mark; const start = bot ? r.free : Math.min(r.free, now + 8000);
+      if (r.clocks) { /* a player can act as soon as his turn is announced, so the announcement counts already */ const cap = t => Math.max(now, Math.min(t, now + 8000)), first = fresh || !was; r.run = { seat, from: bot ? start : first ? cap(r.free - banner) : now, open: first && !bot ? cap(r.free - banner - after) : null }; r.ends = r.run.from + r.clocks[seat]; } else r.ends = fresh ? start + War.RULES.turn * 1000 : (bot ? r.ends + ms : r.ends) + more;
       r.tick = setTimeout(() => { if (r.war !== b || b.winner != null || mark !== b.round + ':' + b.turn) return; War.act(b, seat, r.clocks ? { a: 'giveup', why: 'time' } : { a: 'end' }); this.clock(r); this.push(); }, Math.max(0, r.ends - now) + 60);
       if (fresh) { clearTimeout(r.botT); if (r.seats[seat].bot) this.brain(r, b, seat); }
     }

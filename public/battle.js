@@ -17,7 +17,7 @@
     miner: T('Miner', 2, 30, 15, { siege: true }),
     knight: T('Knight', 3, 30, 20),
     crossbow: T('Crossbowman', 3, 15, 15, { range: 2, air: true }),
-    longbow: T('Longbowman', 3, 10, 10, { range: 3, air: true }),
+    longbow: T('Longbowman', 3, 10, 5, { range: 3, air: true }),
     powder: T('Powder Runner', 3, 10, 0, { move: 3, boom: 10, text: 'Blows up for 10 damage in a 3x3 area.' }),
     waxgiant: T('Wax Giant', 3, 50, 10, { wax: 1 }),
     waxarcher: T('Wax Archer', 2, 10, 5, { wax: 1, range: 3, air: true, text: 'Shoots burning arrows, further than an Archer but weaker.' }),
@@ -33,14 +33,14 @@
     mage: T('Mage', 4, 20, 20, { fire: true, range: 2, air: true }),
     harpoon: T('Harpooner', 4, 20, 10, { range: 3, air: true, hook: true, text: 'Pull: drags a troop to him. Jump: drags himself to a wall, rock, building or troop.' }),
     olddragon: T('Old Dragon', 4, 90, 0, { text: 'Too old to fight, but very hard to get past.' }),
-    catapult: T('Catapult', 4, 45, 20, { range: 4, siege: true }),
+    catapult: T('Catapult', 4, 45, 20, { range: 3, siege: true }),
     tesla: B('Tesla Tower', 4, 35, 5, { range: 1, all: true, text: 'Hits every enemy in range and shocks one of them: it cannot do anything for a turn.' }),
     bowtower: B('Archer Tower', 4, 30, 5, { range: 2 }),
     firetower: B('Inferno Tower', 4, 30, 15, { fire: true, range: 1 }),
     heal: Z('Healing', 4, { w: 2, h: 2, text: 'Heals your troops in a 2x2 area by 20.' }),
     bolt: Z('Lightning', 5, { w: 1, h: 1, text: '50 damage to one field.' }),
     waxdragon: T('Wax Dragon', 4, 15, 10, { fire: true, range: 2, fly: true, air: true, wax: 1 }),
-    giant: T('Giant', 6, 80, 20, { range: 2, shove: true, tread: 2, text: 'Walking costs 2 actions. Pushes troops out of its way.' }),
+    giant: T('Giant', 6, 60, 20, { range: 2, shove: true, tread: 2, text: 'Walking costs 2 actions. Pushes troops out of its way.' }),
     healer: T('Healer', 5, 20, 0, { range: 3, heal: 15, text: 'Heals a troop by 15.' }),
     dragon: T('Dragon', 5, 20, 15, { fire: true, range: 2, fly: true, air: true }),
     ram: T('Battering Ram', 5, 50, 15, { move: 2, siege: true, ramp: [15, 30, 45, 60], text: 'Hits harder every time it hits the same building: 15, 30, 45, 60. On another building it starts again at 15.' }),
@@ -353,6 +353,6 @@
   const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, prize: 1100, send: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : MAPS[b.map].shared && !foes(b, i, seat) ? { ...p, queue: p.queue.slice().sort() } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { asleep, extra, mates, king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
+  const api = { SEEN, asleep, extra, mates, king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);
