@@ -79,6 +79,14 @@
   const under = hp => Math.ceil(hp / 2); // so much life of a wall goes to the tower on it
   const wallCost = (from, to) => { let c = 0; for (let i = from + 1; i <= to; i++) c += WALLS[i].cost; return c; };
   const BUFFS = { dmg5: { name: '+5 damage', dmg: 5, hp: 0 }, hp10: { name: '+10 life', dmg: 0, hp: 10 }, dmg10: { name: '+10 damage', dmg: 10, hp: 0 }, both5: { name: '+5 damage, +5 life', dmg: 5, hp: 5 } };
+  /* levels. Every card starts at level 1; this is what level 2 and level 3 add, one value each. Small on purpose: a card gets a little better, never another card.
+     heal: what it heals; for spells hp or dmg is what the spell does */
+  const LV = Object.fromEntries(`waxsoldier hp2 dmg1|bat hp2 dmg1|archer hp3 dmg2|bandit hp4 dmg2|shield hp5 hp5|wolf hp3 dmg2|repair hp4 heal4|miner hp5 dmg3|knight hp5 dmg3|crossbow hp3 dmg2|longbow hp3 dmg2|powder hp3 dmg3|waxgiant hp5 dmg2|waxarcher hp3 dmg2|waxmage hp3 dmg2|candlemaker hp4 heal5|icemage hp3 dmg2|digger hp4 hp5|minigolem hp6 dmg3|dart dmg2 dmg2|tornado dmg2 dmg2|quake dmg3 dmg4|waxarmy hp5 dmg3|bear hp4 dmg2|mage hp3 dmg3|harpoon hp4 dmg2|berserker hp4 dmg2|samurai hp5 dmg2|olddragon hp8 hp10|catapult hp4 dmg3|tesla hp5 dmg2|bowtower hp5 dmg2|firetower hp5 dmg2|heal heal3 heal4|bolt dmg3 dmg4|waxdragon hp3 dmg2|giant hp6 dmg2|healer hp4 heal3|dragon hp4 dmg2|ram hp5 dmg3|waxhut hp5 hp5|inferno dmg2 dmg3|factory hp5 hp5|waxking hp4 dmg3|poacher hp4 dmg2|banner hp3 hp5|colossus hp8 dmg3|mountain hp8 dmg4|book hp3 dmg2|egg hp5 hp8|necro hp4 dmg2|builder hp4 hp5|alpha hp5 dmg2|archmage hp4 dmg3|black hp5 dmg5|golem hp10 dmg4|anchoron hp12 dmg4`.split('|').map(l => { const [k, ...s] = l.split(' '); return [k, s.map(v => [v.replace(/\d+/, ''), +v.replace(/\D+/, '')])]; }));
+  const SPELLS = { dart: { dmg: 10 }, bolt: { dmg: 40 }, inferno: { dmg: 30 }, quake: { dmg: 20 }, tornado: { dmg: 0 }, heal: { heal: 20 }, book: { hp: 15, dmg: 5 } };
+  const gain = (k, lv) => { const o = { hp: 0, dmg: 0, heal: 0 }; for (const [s, n] of (LV[k] || []).slice(0, (lv || 1) - 1)) o[s] += n; return o; }, levelOf = (b, o, k) => (b.players[o] && b.players[o].lv || {})[k] || 1;
+  const power0 = (k, lv) => { const g = gain(k, lv), s = SPELLS[k]; return { hp: (s.hp || 0) + g.hp, dmg: (s.dmg || 0) + g.dmg, heal: (s.heal || 0) + g.heal }; }; // what a spell does at this level
+  /* a card as it is at a level, for the screens: its numbers and its text */
+  const at1 = {}, graded = (k, lv = 1) => { if (lv < 2 || !LV[k]) return CARDS[k]; const id = k + lv; if (at1[id]) return at1[id]; const c = CARDS[k], g = gain(k, lv), o = { ...c }; if (c.kind === 'spell') { const s = SPELLS[k], n = power0(k, lv); if (k === 'tornado') o.text = c.text + ` Everybody it moves takes ${n.dmg} damage.`; else for (const v of ['hp', 'dmg', 'heal']) if (s[v]) o.text = o.text.replace(new RegExp(`\\b${s[v]}( life| damage|\\.)`), n[v] + '$1'); } else { o.hp += g.hp; if (k === 'powder') { o.boom += g.dmg; o.text = o.text.replace('10', o.boom); } else o.dmg += g.dmg; if (g.heal) { o.heal += g.heal; o.text = o.text.replace(`by ${c.heal}`, `by ${o.heal}`); } if (k === 'ram') { o.ramp = c.ramp.map(v => v + g.dmg); o.text = o.text.replace('15, 30, 45, 60', o.ramp.join(', ')).replace('at 15', 'at ' + o.ramp[0]); } } return at1[id] = o; };
   const DECK = ['digger', 'black', 'banner', 'poacher', 'catapult', 'dragon', 'powder', 'book'];
   const STARTER = ['digger', 'waxsoldier', 'archer', 'wolf', 'knight', 'mage', 'catapult', 'dragon'];
   const row = (y, a, b) => Array.from({ length: b - a + 1 }, (_, i) => [a + i, y]);
@@ -199,6 +207,7 @@
   }
   function spawn(b, o, k, x, y) {
     const c = CARDS[k], u = { id: ++b.id, k, o, x, y, hp: c.hp, max: c.hp, dmg: c.dmg, range: c.range };
+    { const lv = levelOf(b, o, k); if (lv > 1) { const g = gain(k, lv); u.lv = lv; u.hp = u.max += g.hp; u.dmg += g.dmg; if (g.heal) u.care = g.heal; } }
     if (b.players[o].horde && !isB(u)) { const n = hordeRank(b.round), z = 1 + .2 * n; if (n) { u.hp = u.max = five(u.hp * z); u.dmg = five(u.dmg * z); u.rank = n; } }
     if (c.charges) u.left = c.charges; if (k === 'egg') u.age = 1; if (k === 'ram') u.hits = 0;
     b.units.push(u); tune(b);
@@ -229,7 +238,7 @@
   const mates = (b, o) => b.players.map((_, i) => i).filter(i => i !== o && !b.players[i].out && !foes(b, i, o)); // the partners who are still in
   /* a player without a bell is out: everything they own disappears; the last side standing wins */
   function lose(b, o, why) {
-    if (b.players[o].out || b.winner != null) return; b.players[o].out = true; ev(b, 'out', { o, why }); { const h = MAPS[b.map].shared && b.units.find(u => u.k === 'bell' && u.o === o), m = mates(b, o)[0]; if (h && m != null) h.o = m; } // the partner keeps the bell they share
+    if (b.players[o].out || b.winner != null) return; b.players[o].out = true; if (why === 'quit') b.players[o].gone = true; ev(b, 'out', { o, why }); { const h = MAPS[b.map].shared && b.units.find(u => u.k === 'bell' && u.o === o), m = mates(b, o)[0]; if (h && m != null) h.o = m; } // the partner keeps the bell they share
     for (const u of b.units.filter(u => u.o === o)) { b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); }
     const left = new Set(b.players.map((p, i) => p.out ? -1 : side(b, i)).filter(v => v >= 0)); if (left.size < 2) { b.winner = left.size ? [...left][0] : -1; ev(b, 'win', { o: b.winner }); }
   }
@@ -371,24 +380,24 @@
       if (c.boom) { ev(b, 'boom', { id: u.id, x: u.x, y: u.y }); b.units.splice(b.units.indexOf(u), 1); l.forEach(v => hurt(b, v, c.boom + u.dmg, null)); return null; }
       if (isB(u)) { fire(b, u, [t].concat(c.all ? l.filter(v => v !== t && v.k !== 'rock') : [])); return null; }
       if (c.fire) { const F = line(b, u, t), e = F[F.length - 1][1], d = power(b, u); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, d, u, z)); return null; }
-      const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1], heal: !!c.heal }); if (c.heal) { if (c.mould && t.k === 'waxarmy') { const per = crowned(t), n = Math.min(5, count(b, t) + 2); t.max = Math.max(t.max, n * per); mend(b, t, 2 * per); } else mend(b, t, c.heal); return null; }
+      const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1], heal: !!c.heal }); if (c.heal) { if (c.mould && t.k === 'waxarmy') { const per = crowned(t), n = Math.min(5, count(b, t) + 2); t.max = Math.max(t.max, n * per); mend(b, t, 2 * per); } else mend(b, t, c.heal + (u.care || 0)); return null; }
       const d = power(b, u, t); if (u.k === 'ram') { u.hits = swing(b, u, t) + 1; u.prey = t.id; } const dead = hurt(b, t, d, u, z); if (c.sweep) for (const v of l) if (v !== t && v.k !== 'rock' && b.winner == null && b.units.includes(v)) hurt(b, v, d, u, spot(u, v)); if (dead) return null; if (c.glue && !isB(t) && !card(t).noFreeze) { t.glue = 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y, glue: true }); } if (c.stun && !isB(t) && !card(t).noFreeze) { t.stun = true; delete t.shock; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
     }
     return 'Unknown move.';
   }
   /* Anchoron takes over the troop that called him: its life and damage on top of his own, its steps and its range */
   function rise(b, seat, u) {
-    if (u.kb) crown(u, false); b.units.splice(b.units.indexOf(u), 1); const n = { id: ++b.id, k: 'anchoron', o: seat, x: u.x, y: u.y, hp: CARDS.anchoron.hp + u.hp, max: CARDS.anchoron.hp + u.max, dmg: CARDS.anchoron.dmg + power(b, u), range: u.range, move: u.move || card(u).move, book: true, from: u.k }; if (u.got) { n.got = u.got; n.up = u.up; n.fed = u.fed; } if (card(u).slow) { n.slow = true; n.rest = u.rest; } if (u.stun) n.stun = true;
+    const G = graded('anchoron', levelOf(b, seat, 'anchoron')); if (u.kb) crown(u, false); b.units.splice(b.units.indexOf(u), 1); const n = { id: ++b.id, k: 'anchoron', o: seat, x: u.x, y: u.y, hp: G.hp + u.hp, max: G.hp + u.max, dmg: G.dmg + power(b, u), lv: levelOf(b, seat, 'anchoron'), range: u.range, move: u.move || card(u).move, book: true, from: u.k }; if (u.got) { n.got = u.got; n.up = u.up; n.fed = u.fed; } if (card(u).slow) { n.slow = true; n.rest = u.rest; } if (u.stun) n.stun = true;
     b.units.push(n); if (u.k === 'waxking') tune(b); for (const m of [b.moved, b.struck]) if (u.id in m) m[n.id] = m[u.id]; if (b.last === u.id) b.last = n.id; tune(b); ev(b, 'summon', { id: n.id, from: u.id, x: n.x, y: n.y });
   }
   function cast(b, seat, k, x, y, rot) {
     const A = area(b, k, x, y, rot), hit = u => u.k !== 'bell' && A.some(c => on(u, c[0], c[1])); ev(b, 'spell', { k, x, y, cells: A });
     for (const u of b.units) if (u.k === 'archmage' && u.o === seat) { const was = u.lore || [0, 0], got = lore(CARDS[k].cost).map((v, i) => Math.min(v, PEAK[i] - was[i])); if (!got[0] && !got[1]) continue; /* he knows it all */ u.lore = [was[0] + got[0], was[1] + got[1]]; u.hp += got[0]; u.max += got[0]; u.dmg += got[1]; ev(b, 'buff', { id: u.id, x: u.x, y: u.y }); }
-    const l = b.units.filter(hit);
-    if (k === 'bolt') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 40)); if (k === 'dart') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 10)); if (k === 'inferno') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 30));
-    if (k === 'quake') l.filter(u => foes(b, u.o, seat) && isB(u)).forEach(u => hurt(b, u, 20)); if (k === 'heal') l.filter(u => !foes(b, u.o, seat) && !isB(u) && !card(u).noHeal).forEach(u => mend(b, u, 20));
-    if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += 15; u.max += 15; u.dmg += 5; ev(b, 'buff', { id: u.id, x, y }); }
-    if (k === 'tornado') for (const p of pulls(b, seat, x, y)) { const u = get(b, p.id); u.x = p.to[0]; u.y = p.to[1]; ev(b, 'move', { id: u.id, path: [p.from, p.to] }); }
+    const l = b.units.filter(hit), Z = power0(k, levelOf(b, seat, k));
+    if (k === 'bolt') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, Z.dmg)); if (k === 'dart') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, Z.dmg)); if (k === 'inferno') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, Z.dmg));
+    if (k === 'quake') l.filter(u => foes(b, u.o, seat) && isB(u)).forEach(u => hurt(b, u, Z.dmg)); if (k === 'heal') l.filter(u => !foes(b, u.o, seat) && !isB(u) && !card(u).noHeal).forEach(u => mend(b, u, Z.heal));
+    if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += Z.hp; u.max += Z.hp; u.dmg += Z.dmg; ev(b, 'buff', { id: u.id, x, y }); }
+    if (k === 'tornado') for (const p of pulls(b, seat, x, y)) { const u = get(b, p.id); u.x = p.to[0]; u.y = p.to[1]; ev(b, 'move', { id: u.id, path: [p.from, p.to] }); if (Z.dmg) hurt(b, u, Z.dmg); }
   }
   /* guarded walls shoot by themselves the moment an enemy troop comes into their range or fights there, once per round, or at the end of their owner's turn.
      Towers do that only once between two essence rounds; every other shot is an attack their owner makes. Either way it is one of his three actions: a free shot in the turn of somebody else is taken off his next turn (debt) */
@@ -440,6 +449,6 @@
   const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, prize: 1100, send: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : MAPS[b.map].shared && !foes(b, i, seat) ? { ...p, queue: p.queue.slice().sort() } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { encore, AGAIN, trek, PEAK, SCALES, pulls, hordeRank, CROWN, SEEN, asleep, extra, mates, king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
+  const api = { LV, gain, graded, encore, AGAIN, trek, PEAK, SCALES, pulls, hordeRank, CROWN, SEEN, asleep, extra, mates, king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);

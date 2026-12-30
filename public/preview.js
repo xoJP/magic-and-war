@@ -1,3 +1,5 @@
+/* the test version once handed out extra packs: that collection starts over one time, so that everything is as it is online */
+try { if (!localStorage.getItem('mw_fresh1')) { localStorage.setItem('mw_fresh1', '1'); localStorage.removeItem('mw_save'); } } catch (e) { }
 /* Preview only (never served online): runs the real lobby rules in the browser with example players. */
 window.MWPreview = got => {
   const NAMES = [['Vessa', 'moon'], ['Korrin', 'sword'], ['OldMarrow', 'eye'], ['Tally', 'sun'], ['Brix', 'flame'], ['Nerith', 'crown'], ['Hollowpine', 'sword'], ['Juno77', 'moon'], ['Sable', 'crown']];
@@ -18,6 +20,5 @@ window.MWPreview = got => {
   say(1, { type: 'create', name: 'Two against two, relaxed', mode: 'teams' }); say(2, { type: 'join', code: hub.players.get('ex1').room });
   say(3, { type: 'create', name: 'Everyone for themselves', mode: 'ffa' }); say(4, { type: 'join', code: hub.players.get('ex3').room });
   setTimeout(() => { hub.connect('you'); got({ type: 'hello' }); }, 0);
-  /* only in the test version: after the tutorial there is one pack of every kind and a few jokers, to try everything out at once */
-  return m => { const p = hub.players.get('you'), s = p && p.uid && hub.save(p), gift = m.type === 'tutorial' && s && !s.t; if (gift) { s.j += 3; s.g += 1; MWL.give(s, ['dragon', 'gold', 'bronze', 'iron', 'wax', 'beast', 'arcane']); } hub.handle('you', m); };
+  return m => hub.handle('you', m);
 };
