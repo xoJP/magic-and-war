@@ -1,6 +1,6 @@
 /* Magic and War: screens. Talks to the server, or to the in-browser preview if preview.js is loaded. */
 {
-  const War = MWWar, { MODES, TIMES, LEVELS, THEMES, CRESTS, PARTY_MAX } = MW, $ = i => document.getElementById(i), PC = matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches, MK = Object.keys(MODES).filter(k => !MODES[k].alone && (PC || !MODES[k].gm || MODES[k].duel)); // watching a duel works on every screen, watching four decks at once only on a computer
+  const War = MWWar, { MODES, TIMES, LEVELS, THEMES, CRESTS, PARTY_MAX } = MW, $ = i => document.getElementById(i), PC = matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches, MK = Object.keys(MODES).filter(k => !MODES[k].alone && (PC || !MODES[k].gm || k !== 'master')); // watching two or three works on every screen, watching four decks at once only on a computer
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const mem = { get(k) { try { return localStorage.getItem('mw_' + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('mw_' + k, v); } catch (e) { } } };
   const seen = {}, put = (id, h) => { if (seen[id] !== h) { seen[id] = h; $(id).innerHTML = h; return true; } return false; };

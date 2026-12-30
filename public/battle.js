@@ -14,67 +14,69 @@
     shield: T('Shieldbearer', 2, 25, 8),
     wolf: T('Wolf', 2, 15, 10, { move: 2, beast: 1 }),
     repair: T('Repairman', 2, 10, 0, { range: 3, heal: 10, fix: true, text: 'Repairs a wall or a building by 10.' }),
-    miner: T('Miner', 2, 30, 15, { siege: true }),
+    miner: T('Miner', 2, 30, 10, { siege: true }),
     knight: T('Knight', 3, 30, 20),
     crossbow: T('Crossbowman', 3, 15, 15, { range: 2, air: true }),
     longbow: T('Longbowman', 3, 10, 5, { range: 3, air: true }),
     powder: T('Powder Runner', 3, 10, 0, { move: 3, boom: 10, text: 'Blows up for 10 damage in a 3x3 area.' }),
     waxgiant: T('Wax Giant', 3, 50, 10, { wax: 1 }),
-    waxarcher: T('Wax Archer', 2, 10, 5, { wax: 1, range: 3, air: true, text: 'Shoots burning arrows, further than an Archer but weaker.' }),
-    waxmage: T('Wax Mage', 3, 15, 5, { wax: 1, range: 2, air: true, glue: true, text: 'Pours hot wax over its target: a troop hit by it cannot walk on its next turn, but it can still attack.' }),
-    candlemaker: T('Candle Maker', 4, 20, 0, { wax: 1, range: 2, heal: 20, mould: true, text: 'Heals a wax troop by 20. For a Wax Army he makes two new soldiers, up to five.' }),
+    waxarcher: T('Wax Archer', 2, 15, 5, { wax: 1, range: 3, air: true, text: 'Shoots burning arrows, further than an Archer but weaker.' }),
+    waxmage: T('Wax Mage', 3, 20, 10, { wax: 1, range: 2, air: true, glue: true, text: 'Pours hot wax over its target: a troop hit by it cannot walk on its next turn, but it can still attack.' }),
+    candlemaker: T('Candle Maker', 4, 20, 0, { wax: 1, range: 3, heal: 20, mould: true, text: 'Heals a wax troop by 20. For a Wax Army he makes two new soldiers, up to five.' }),
     icemage: T('Ice Mage', 4, 15, 5, { range: 2, air: true, stun: true, text: 'Freezes its target for one turn.' }),
     digger: T('Essence Digger', 3, 20, 5, { text: 'Digs 1 extra essence on an essence field. After three essence rounds he is tired: he sleeps through the fourth and digs nothing extra, then he goes on.' }),
-    minigolem: T('Mini Golem', 3, 80, 10, { siege: true }),
+    minigolem: T('Mini Golem', 3, 50, 10, { siege: true }),
     dart: Z('Magic Dart', 2, { w: 1, h: 1, text: '10 damage to one field.' }),
-    tornado: Z('Tornado', 2, { w: 3, h: 3, text: 'Pulls nearby enemy troops towards one point.' }),
+    tornado: Z('Tornado', 2, { w: 7, h: 7, text: 'Pulls every enemy troop within 3 fields towards its middle.' }),
     quake: Z('Earthquake', 3, { w: 2, h: 2, text: '20 damage to buildings in a 2x2 area.' }),
     waxarmy: T('Wax Army', 4, 50, 25, { wax: 1, text: 'Five Wax Soldiers. Every fallen one takes 5 damage with him. Wax Soldiers can walk in to fill it up, and two small armies can join.' }),
     bear: T('Bear', 4, 30, 15, { move: 2, beast: 1 }),
     mage: T('Mage', 4, 20, 20, { fire: true, range: 2, air: true }),
     harpoon: T('Harpooner', 4, 20, 10, { range: 3, air: true, hook: true, text: 'Pull: drags a troop to him. Jump: drags himself to a wall, rock, building or troop.' }),
+    berserker: T('Berserker', 4, 40, 15, { rage: 10, text: 'With half of his life or less he goes wild and does 10 more damage.' }),
+    samurai: T('Samurai', 5, 45, 15, { sweep: true, text: 'Every attack hits all enemies on the 8 fields around him at once.' }),
     olddragon: T('Old Dragon', 4, 90, 0, { text: 'Too old to fight, but very hard to get past.' }),
-    catapult: T('Catapult', 4, 45, 20, { range: 3, siege: true }),
+    catapult: T('Catapult', 4, 20, 20, { range: 3, siege: true }),
     tesla: B('Tesla Tower', 4, 35, 5, { range: 1, all: true, text: 'Hits every enemy in range and shocks one of them: it cannot do anything for a turn.' }),
     bowtower: B('Archer Tower', 4, 30, 5, { range: 2 }),
     firetower: B('Inferno Tower', 4, 30, 15, { fire: true, range: 1 }),
     heal: Z('Healing', 4, { w: 2, h: 2, text: 'Heals your troops in a 2x2 area by 20.' }),
     bolt: Z('Lightning', 5, { w: 1, h: 1, text: '40 damage to one field.' }),
     waxdragon: T('Wax Dragon', 4, 15, 10, { fire: true, range: 2, fly: true, air: true, wax: 1 }),
-    giant: T('Giant', 6, 60, 20, { range: 2, shove: true, tread: 2, text: 'Walking costs 2 actions. Pushes troops out of its way.' }),
+    giant: T('Giant', 6, 50, 15, { range: 2, shove: true, tread: 2, text: 'Walking costs 2 actions. Pushes troops out of its way.' }),
     healer: T('Healer', 5, 20, 0, { range: 3, heal: 15, text: 'Heals a troop by 15.' }),
     dragon: T('Dragon', 5, 20, 15, { fire: true, range: 2, fly: true, air: true }),
     ram: T('Battering Ram', 5, 50, 15, { move: 2, siege: true, ramp: [15, 30, 45, 60], text: 'Hits harder every time it hits the same building: 15, 30, 45, 60. On another building it starts again at 15.' }),
-    waxhut: B('Wax Hut', 5, 15, 0, { text: 'Makes a Wax Soldier every round.' }),
+    waxhut: B('Wax Hut', 6, 15, 0, { text: 'Makes a Wax Soldier every second round.' }),
     inferno: Z('Inferno', 7, { w: 4, h: 2, text: '30 damage in a 2x4 area.' }),
     factory: B('Essence Factory', 5, 30, 0, { gain: 2, wear: 5, well: true, text: 'Gives 2 more essence in every essence round, but it wears out: each time it loses 5 life for good. Only stands on essence fields outside of the bases that one of your troops holds.' }),
-    waxking: T('Wax King', 7, 20, 5, { wax: 1, text: 'Your wax troops within 4 fields of him are stronger: Wax Dragon and Wax Colossus +10 life, Wax Giant +15 life and +5 damage, Wax Archer and Wax Mage +5 life and +5 damage, Candle Maker +5 life, every Wax Soldier +2 life and +1 damage. You can only have one on the map.' }),
+    waxking: T('Wax King', 7, 20, 5, { wax: 1, text: 'Your wax troops within 4 fields of him are stronger: Wax Dragon and Wax Colossus +7 life, Wax Giant +10 life and +3 damage, Wax Archer and Wax Mage +3 life and +3 damage, Candle Maker +3 life, every Wax Soldier +1 life and +1 damage. All of it is gone when he falls. You can only have one on the map.' }),
     poacher: T('Poacher', 5, 15, 5, { range: 1, charges: 2, buffs: ['dmg5', 'hp10'], reach: 2, text: 'Trains 2 beasts within 2 fields, one boost each. He can also climb onto a beast next to him: they become one, with the life and damage of both, and he can go on training from its back, also the beast he sits on.' }),
     banner: T('Standard Bearer', 5, 10, 0, { charges: 3, buffs: ['dmg10', 'hp10', 'both5'], reach: 2, text: 'Has 3 different boosts for nearby troops and gives each of them once, every time to a different troop. A second Standard Bearer can give the same troop another boost, but never the same one twice.' }),
     colossus: T('Wax Colossus', 6, 80, 15, { wax: 1, text: 'Leaves a Wax Soldier behind when it falls.' }),
-    mountain: T('Mountain Giant', 6, 150, 30, { siege: true, shove: true, text: 'Pushes troops out of its way.' }),
+    mountain: T('Mountain Giant', 6, 100, 30, { siege: true, shove: true, text: 'Pushes troops out of its way.' }),
     book: Z('Book of Anchoron', 6, { w: 1, h: 1, text: 'One of your troops gets 15 life and 5 damage. Works once per troop.' }),
-    egg: B('Ancient Egg', 6, 30, 0, { out: true, text: 'Grows every essence round, up to 7 fields. Hatch it when you want. Only stands outside of the bases, and only while you have no other egg and no Ancient Dragon.' }),
-    necro: T('Necromancer', 6, 20, 5, { range: 2, air: true, text: 'Every troop that falls within 3 fields of him, yours or theirs, rises as a Skeleton for you.' }),
-    skeleton: T('Skeleton', 0, 10, 10, { token: true, text: 'Raised by a Necromancer. It does not rise twice.' }),
-    builder: T('Master Builder', 5, 20, 5, { text: 'Builds anywhere: you can put walls and towers on the 8 fields around him, on the whole map. Walls cost double where you could not build them without him.' }),
+    egg: B('Ancient Egg', 6, 30, 0, { out: true, text: 'Grows every essence round, up to 7 fields. Hatch it when you want. Has to be laid right next to one of your troops, outside of the bases, and only while you have no other egg and no Ancient Dragon.' }),
+    necro: T('Necromancer', 6, 25, 10, { range: 2, air: true, text: 'Every troop that falls within 3 fields of him, yours or theirs, rises as a Skeleton for you.' }),
+    skeleton: T('Skeleton', 0, 10, 5, { token: true, text: 'Raised by a Necromancer. It does not rise twice.' }),
+    builder: T('Master Builder', 3, 20, 5, { text: 'Builds anywhere: you can put walls and towers on the 8 fields around him, on the whole map. Walls cost double where you could not build them without him.' }),
     alpha: T('Pack Leader', 6, 35, 10, { move: 2, beast: 1, text: '5 more damage for every other beast you have on the map, but never more than 30 in all, boosts included. In Survival, those of the Dark Castle get 10 more at most.' }),
-    archmage: T('Archmage', 8, 15, 10, { range: 2, air: true, text: 'Every spell you cast makes him stronger for good. The dearer the spell, the more he gets: from 5 life for a Tornado up to 15 life and 5 damage for an Inferno.' }),
+    archmage: T('Archmage', 8, 15, 10, { range: 2, air: true, text: 'Every spell you cast makes him stronger for good. The dearer the spell, the more he gets: from 5 life for a Tornado up to 15 life and 5 damage for an Inferno. Spells can give him 45 life and 20 damage at most.' }),
     ancient: T('Ancient Dragon', 0, 30, 5, { fire: true, range: 2, air: true, token: true, low: true, noBook: true, text: 'Crawls like a snake and attacks only from its head.' }),
     black: T('Black Knight', 7, 50, 15, { move: 2, text: 'Every kill heals it by half of the full life of its victim, up to 20 life in total.' }),
-    golem: T('Golem', 8, 250, 25, { siege: true, home: true, shove: true, tread: 2, text: 'Walking costs 2 actions. Pushes troops out of its way. Can only be placed right next to your own bell.' }),
-    anchoron: T('Anchoron', 15, 200, 30, { fire: true, move: 0, range: 0, air: true, rite: true, noBook: true, text: 'Rises from your troop with the Book of Anchoron on the middle essence field. Adds its life and damage, and takes its steps and range. There can only be one on the whole map.' })
+    golem: T('Golem', 10, 170, 25, { siege: true, home: true, shove: true, tread: 2, text: 'Walking costs 2 actions. Pushes troops out of its way. Can only be placed right next to your own bell.' }),
+    anchoron: T('Anchoron', 20, 200, 30, { fire: true, move: 0, range: 0, air: true, rite: true, noBook: true, text: 'Rises from your troop with the Book of Anchoron on the middle essence field. Adds its life and damage, and takes its steps and range. There can only be one on the whole map.' })
   };
   /* who belongs to what, and who is safe from what (chosen by JP, 27.12.2026) */
   const GROUPS = {
-    beast: 'bat wolf bear alpha dragon olddragon', wax: 'waxarcher waxmage candlemaker waxsoldier waxgiant waxarmy waxdragon waxking colossus', undead: 'skeleton necro', human: 'archer bandit shield repair miner knight crossbow longbow powder digger harpoon healer poacher banner builder black',
+    beast: 'bat wolf bear alpha dragon olddragon', wax: 'waxarcher waxmage candlemaker waxsoldier waxgiant waxarmy waxdragon waxking colossus', undead: 'skeleton necro', human: 'archer bandit shield repair miner knight crossbow longbow powder digger harpoon healer poacher banner builder black berserker samurai',
     mage: 'waxmage icemage mage healer necro archmage', dragon: 'olddragon waxdragon dragon ancient', giant: 'giant waxgiant mountain colossus', machine: 'catapult ram', stone: 'minigolem golem',
     noBook: 'ancient anchoron golem archmage', noBanner: 'anchoron ancient', noHeal: 'anchoron ancient', noFreeze: 'anchoron', noPull: 'ancient golem mountain anchoron minigolem giant colossus'
   };
   for (const k in CARDS) { delete CARDS[k].beast; delete CARDS[k].noBook; } for (const g in GROUPS) for (const k of GROUPS[g].split(' ')) CARDS[k][g] = true;
   const WALLS = [null, { hp: 25, cost: 2, dmg: 0, range: 0 }, { hp: 50, cost: 1, dmg: 5, range: 1 }, { hp: 75, cost: 2, dmg: 10, range: 1 }, { hp: 100, cost: 3, dmg: 10, range: 2 }];
   /* a tower needs most of the wall for itself: only a third of the wall's life is left below it, and nobody stands guard there */
-  const under = hp => Math.ceil(hp / 3);
+  const under = hp => Math.ceil(hp / 2); // so much life of a wall goes to the tower on it
   const wallCost = (from, to) => { let c = 0; for (let i = from + 1; i <= to; i++) c += WALLS[i].cost; return c; };
   const BUFFS = { dmg5: { name: '+5 damage', dmg: 5, hp: 0 }, hp10: { name: '+10 life', dmg: 0, hp: 10 }, dmg10: { name: '+10 damage', dmg: 10, hp: 0 }, both5: { name: '+5 damage, +5 life', dmg: 5, hp: 5 } };
   const DECK = ['digger', 'black', 'banner', 'poacher', 'catapult', 'dragon', 'powder', 'book'];
@@ -150,7 +152,8 @@
   const side = (b, o) => b.teams ? b.teams[o] : o, foes = (b, a, o) => side(b, a) !== side(b, o), DEFENCE = new Set(['tesla', 'bowtower', 'firetower']);
   const isB = u => u.k === 'wall' || u.k === 'bell' || u.k === 'rock' || CARDS[u.k].kind === 'building', card = u => CARDS[u.k] || {};
   /* what an egg of n fields holds: [life, damage] */
-  const brood = n => [30 + 25 * (n - 1), [0, 5, 10, 10, 15, 15, 20, 25][n]], nested = (b, o) => b.units.some(u => u.o === o && (u.k === 'egg' || u.k === 'ancient'));
+  const SCALES = 50; // so much life more than its egg has a dragon that has just hatched
+  const brood = n => [30 + 25 * (n - 1), [0, 10, 15, 15, 20, 20, 25, 30][n]], nested = (b, o) => b.units.some(u => u.o === o && (u.k === 'egg' || u.k === 'ancient'));
   const okDeck = d => Array.isArray(d) && d.length === RULES.deck && new Set(d).size === d.length && d.every(k => Object.hasOwn(CARDS, k) && !CARDS[k].token);
   const ev = (b, t, o) => { b.events.push({ n: ++b.n, t, ...o }); if (b.events.length > 60) b.events.shift(); };
 
@@ -169,7 +172,7 @@
     for (const [x, y, hp] of M.rocks || []) b.units.push({ id: ++b.id, k: 'rock', o: -1, x, y, hp, max: hp, dmg: 0, range: 0 }); // rocks belong to nobody
     if (M.siege) { // the Dark Castle: a wall of the highest level with gates and towers
       b.siege = crowd; const w = WALLS[4], T = { T: 'tesla', A: 'bowtower', F: 'firetower' };
-      for (const [x, y, c] of M.fort) { const u = wall(b, 'Mm'.includes(c) ? b.order.find(i => !b.players[i].out) : 3, x, y); { const lv = 'Mm'.includes(c) ? 1 : 4, w = WALLS[lv]; Object.assign(u, { tier: lv, hp: w.hp, max: w.hp, dmg: w.dmg, range: w.range }); } if (c === 'g' || c === 'm') u.gate = true; if (T[c]) { const C = CARDS[T[c]]; Object.assign(u, { k: T[c], wall: 4, hp: C.hp + under(w.hp), max: C.hp + under(w.hp), dmg: C.dmg, range: C.range }); delete u.tier; } }
+      for (const [x, y, c] of M.fort) { const u = wall(b, 'Mm'.includes(c) ? b.order.find(i => !b.players[i].out) : 3, x, y); { const lv = 'Mm'.includes(c) ? 1 : 4, w = WALLS[lv]; Object.assign(u, { tier: lv, hp: w.hp, max: w.hp, dmg: w.dmg, range: w.range }); } if (c === 'g' || c === 'm') u.gate = true; if (T[c]) { const C = CARDS[T[c]]; Object.assign(u, { k: T[c], wall: 4, hp: C.hp + Math.ceil(w.hp / 3), max: C.hp + Math.ceil(w.hp / 3), dmg: C.dmg, range: C.range }); delete u.tier; } }
     }
     b.turn = b.order.find(i => !b.players[i].out); b.events = []; return b;
   }
@@ -178,11 +181,11 @@
   const king = (b, o) => b.units.some(u => u.o === o && u.k === 'waxking');
   /* the Wax King strengthens the wax troops of his player that stand within 4 fields of him. u.kb: strengthened right now; u.kl: the life it lost when it last left him.
      Coming back gives only that life back, so walking in and out never heals */
-  const CROWN = 4, WAXHP = { waxsoldier: 2, waxarmy: 10, waxdragon: 10, waxgiant: 15, colossus: 10, waxarcher: 5, waxmage: 5, candlemaker: 5 }, WAXDMG = { waxsoldier: 1, waxgiant: 5, waxarcher: 5, waxmage: 5 }, crowned = u => u.kb ? 12 : 10; // life of one soldier in an army
+  const CROWN = 4, WAXHP = { waxsoldier: 1, waxarmy: 5, waxdragon: 7, waxgiant: 10, colossus: 7, waxarcher: 3, waxmage: 3, candlemaker: 3 }, WAXDMG = { waxsoldier: 1, waxgiant: 3, waxarcher: 3, waxmage: 3 }, crowned = u => u.kb ? 11 : 10; // life of one soldier in an army
   const ruled = (b, u) => !!WAXHP[u.k] && b.units.some(w => w.k === 'waxking' && w.o === u.o && (w.x - u.x) ** 2 + (w.y - u.y) ** 2 <= (CROWN + .5) ** 2);
   function crown(u, on) {
     if (!!u.kb === on) return; const d = WAXHP[u.k];
-    if (u.k === 'waxarmy') { const z = on ? 1.2 : 1 / 1.2; u.hp = Math.max(1, Math.round(u.hp * z)); u.max = Math.round(u.max * z); } else if (on) { u.max += d; u.hp += u.kl == null ? d : u.kl; } else { const was = u.hp; u.max -= d; u.hp = Math.min(u.hp, u.max); u.kl = was - u.hp; }
+    if (u.k === 'waxarmy') { const z = on ? 1.1 : 1 / 1.1; u.hp = Math.max(1, Math.round(u.hp * z)); u.max = Math.round(u.max * z); } else if (on) { u.max += d; u.hp += u.kl == null ? d : u.kl; } else { const was = u.hp; u.max -= d; u.hp = Math.max(1, u.hp - d); u.kl = was - u.hp; }
     if (on) u.kb = 1; else delete u.kb;
   }
   function tune(b) { for (const u of b.units) if (WAXHP[u.k]) crown(u, ruled(b, u)); }
@@ -202,10 +205,11 @@
     ev(b, 'spawn', { id: u.id, x, y }); return u;
   }
   /* the Pack Leader is as strong as his pack; the Archmage grows with every spell, by what it costs: [life, damage] */
+  const PEAK = [45, 20]; // so much life and damage can the spells give an Archmage in all
   const lore = c => [[5, 0], [10, 0], [5, 5], [10, 5], [15, 5]][Math.max(2, Math.min(6, c)) - 2], pack = (b, u) => u.k === 'alpha' ? Math.min(b.players[u.o].horde ? 10 : 20, 5 * b.units.filter(t => t !== u && t.o === u.o && card(t).beast).length) : 0;
   /* the ram only builds up against one building (prey); on another one it starts again. t: what it is about to hit, without t the building it is working on */
   const swing = (b, u, t) => u.hits && (t ? t.id === u.prey : b.units.some(v => v.id === u.prey)) ? Math.min(u.hits, 3) : 0;
-  const power = (b, u, t) => u.k === 'ram' ? CARDS.ram.ramp[swing(b, u, t)] + u.dmg - 15 : u.k === 'waxarmy' ? count(b, u) * (u.kb ? 6 : 5) + u.dmg - 25 : u.k === 'alpha' ? Math.min(30, u.dmg + pack(b, u)) : u.dmg + (u.kb && WAXDMG[u.k] || 0);
+  const power = (b, u, t) => u.k === 'ram' ? CARDS.ram.ramp[swing(b, u, t)] + u.dmg - 15 : u.k === 'waxarmy' ? count(b, u) * (u.kb ? 6 : 5) + u.dmg - 25 : u.k === 'alpha' ? Math.min(30, u.dmg + pack(b, u)) : u.k === 'berserker' ? u.dmg + (u.hp * 2 <= u.max ? CARDS.berserker.rage : 0) : u.dmg + (u.kb && WAXDMG[u.k] || 0);
   const reach = (b, u) => u.range;
   const speed = (b, u) => { const c = card(u); return u.glue || (c.slow || u.slow) && u.rest === b.round ? 0 : u.move || c.move || 0; };
 
@@ -292,13 +296,19 @@
     if (CARDS[k].kind === 'spell') return M.cells.filter(c => !safe(b, seat, c[0], c[1]));
     if (k === 'waxking' && king(b, seat)) return []; // one king at a time
     if (k === 'egg' && nested(b, seat)) return []; // one egg at a time, and none while its dragon lives
-    if (CARDS[k].out) return M.cells.filter(([x, y]) => !M.seats.some(s => s.has.has(x + ',' + y)) && !wellAt(b, x, y) && !at(b, x, y)); // the egg lies unprotected outside
+    if (CARDS[k].out) return M.cells.filter(([x, y]) => !M.seats.some(s => s.has.has(x + ',' + y)) && !wellAt(b, x, y) && !at(b, x, y) && b.units.some(u => u.o === seat && !isB(u) && cells(u).some(([X, Y]) => Math.max(Math.abs(X - x), Math.abs(Y - y)) === 1))); // the egg lies outside, right next to one of the own troops
     const free = M.seats[seat].base.filter(([x, y]) => !at(b, x, y) && !(k === 'digger' && wellAt(b, x, y)) && !CARDS[k].well && !(CARDS[k].home && Math.max(Math.abs(x - M.seats[seat].bell[0]), Math.abs(y - M.seats[seat].bell[1])) > 1));
     if (CARDS[k].kind === 'building') for (const u of b.units) if (u.o === seat && !isB(u) && !u.body && (CARDS[k].well ? fieldAt : wellAt)(b, u.x, u.y) && asides(b, u.x, u.y).length) free.push([u.x, u.y]); // on an essence field that one of your troops holds; the troop steps aside
     if (DEFENCE.has(k)) for (const c of yard(b, seat)) if (!free.some(f => f[0] === c[0] && f[1] === c[1])) free.push(c);
     return DEFENCE.has(k) ? free.concat(b.units.filter(u => u.k === 'wall' && u.o === seat && all(b, u.x, u.y).length === 1).map(u => [u.x, u.y])) : free; // defence towers may also stand on a wall
   }
   const area = (b, k, x, y, rot) => { let { w, h } = CARDS[k]; if (rot)[w, h] = [h, w]; const ox = x - ((w - 1) >> 1), oy = y - ((h - 1) >> 1), out = []; for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) if (MAPS[b.map].has.has((ox + i) + ',' + (oy + j)) && !safe(b, b.turn, ox + i, oy + j)) out.push([ox + i, oy + j]); return out; };
+  /* whom a tornado at x, y would pull where: the nearest ones first, each onto the free field closest to the middle. The screen shows it before the spell is cast */
+  function pulls(b, seat, x, y) {
+    const c = { x, y }, F = area(b, 'tornado', x, y), out = [], l = b.units.filter(u => foes(b, u.o, seat) && !isB(u) && !u.body && !card(u).noPull && F.some(([X, Y]) => X === u.x && Y === u.y)).sort((p, q) => dist(p, c) - dist(q, c));
+    for (const u of l) { const s = F.filter(([X, Y]) => !at(b, X, Y)).map(([X, Y]) => ({ x: X, y: Y })).sort((p, q) => dist(p, c) - dist(q, c))[0]; if (s && dist(s, c) < dist(u, c)) { out.push({ id: u.id, from: [u.x, u.y], to: [s.x, s.y] }); u.x = s.x; u.y = s.y; } }
+    for (const p of out) { const u = l.find(v => v.id === p.id); u.x = p.from[0]; u.y = p.from[1]; } return out;
+  }
   /* essence fields inside a base belong to that player for good: they always give, and nobody can dig there */
   const homeOf = (b, w) => MAPS[b.map].seats.findIndex(z => z.has.has(w[0] + ',' + w[1])), fieldAt = (b, x, y) => { const w = wellAt(b, x, y); return w && homeOf(b, w) < 0 ? w : null; };
   /* where a player's essence comes from in an essence round: [x, y, amount] */
@@ -312,7 +322,19 @@
   /* one command from the player whose turn it is; returns an error text or null */
   /* the card at place i: 0 to 2 are the hand, 3 is the save slot */
   const saved = P => P.horde ? 5 : 3, held = (P, i) => i === saved(P) ? P.kept : P.hand[i];
-  function act(b, seat, m) { const e = play(b, seat, m); if (e) return e; tune(b); if (m && (m.a === 'move' || m.a === 'hit' || m.a === 'hook') && b.winner == null) { guard(b, get(b, m.id)); tune(b); } return null; }
+  /* a second go: a troop that has walked or attacked may do it once more in the same turn, for another action and some essence. b.twice remembers who did */
+  const AGAIN = { move: 1, hit: 2 };
+  function encore(b, u) {
+    const out = { moves: new Map(), targets: [] }, P = u && b.players[u.o], tw = b.twice || {}; if (!P || u.o !== b.turn || isB(u) || P.horde) return out; const v = { ...b, moved: { ...b.moved }, struck: { ...b.struck } };
+    if (u.id in b.moved && stepsLeft(b, u) <= 0 && !u.glue && !tw['move' + u.id] && P.essence >= AGAIN.move) { delete v.moved[u.id]; out.moves = moves(v, u); }
+    if (u.id in b.struck && hitsLeft(b, u) <= 0 && !tw['hit' + u.id] && P.essence >= AGAIN.hit) { delete v.struck[u.id]; out.targets = targets(v, u); }
+    return out;
+  }
+  function again(b, seat, m) {
+    const u = get(b, m.id), hit = m.a === 'hit', map = hit ? b.struck : b.moved, k = m.a + m.id; if (b.winner != null || b.turn !== seat || !u || u.o !== seat || !(m.a in AGAIN)) return 'Unknown move.'; const E = encore(b, u); if (hit ? !E.targets.some(t => t.id === m.to) : !E.moves.has((m.x | 0) + ',' + (m.y | 0))) return (b.twice || {})[k] ? 'Twice in one turn is the most.' : b.players[seat].essence < AGAIN[m.a] ? 'Not enough essence.' : actsLeft(b) < 1 ? 'Your 3 actions are used.' : "It can't do that.";
+    const was = map[u.id]; delete map[u.id]; const e = play(b, seat, { ...m, again: undefined }); if (e) { map[u.id] = was; return e; } b.players[seat].essence -= AGAIN[m.a]; (b.twice = { ...b.twice })[k] = 1; return null;
+  }
+  function act(b, seat, m) { const e = m && m.again ? again(b, seat, m) : play(b, seat, m); if (e) return e; tune(b); if (m && (m.a === 'move' || m.a === 'hit' || m.a === 'hook') && b.winner == null) { guard(b, get(b, m.id)); tune(b); } return null; }
   function play(b, seat, m) {
     if (b.winner != null) return 'The battle is over.'; if (m.a === 'giveup') { const mine = b.turn === seat; lose(b, seat, m.why === 'time' ? 'time' : 'quit'); if (mine && b.winner == null) endTurn(b); return null; }
     if (b.turn !== seat) return "It's not your turn."; const P = b.players[seat], x = m.x | 0, y = m.y | 0, here = l => l.some(c => c[0] === x && c[1] === y), u = get(b, m.id), t = get(b, m.to);
@@ -323,7 +345,7 @@
     if (m.a === 'keep') { const i = m.i | 0; if (P.kept) return 'Your save slot is taken.'; if (!P.hand[i]) return 'No such card.'; if (P.essence < RULES.keep) return 'Not enough essence.'; P.essence -= RULES.keep; P.kept = P.hand[i]; P.hand[i] = P.queue.shift(); return null; }
     if (m.a === 'card') {
       const slot = (m.i | 0) === saved(P), k = held(P, m.i | 0), c = CARDS[k]; if (!c) return 'No such card.'; if (P.essence < c.cost) return 'Not enough essence.';
-      if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite && risen(b) ? 'There is already an Anchoron on the map.' : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : k === 'waxking' && king(b, seat) ? 'You already have a Wax King on the map.' : k === 'egg' && nested(b, seat) ? 'You already have an egg or an Ancient Dragon on the map.' : c.out ? 'The egg only fits outside of the bases, and not on essence fields.' : c.well ? 'The Essence Factory only fits on an essence field outside of the bases, where one of your troops stands.' : 'That is outside your troop zone.';
+      if (c.kind === 'spell' && !P.shop) return 'Buy the spell workshop first.'; if (!here(placeable(b, seat, k))) return c.kind === 'spell' ? safe(b, seat, x, y) ? 'Spells cannot reach the back of an enemy base.' : "The spell can't go there." : c.rite && risen(b) ? 'There is already an Anchoron on the map.' : c.rite ? 'Anchoron needs your troop with the Book of Anchoron on the middle essence field.' : c.home ? 'The Golem only fits right next to your own bell.' : k === 'waxking' && king(b, seat) ? 'You already have a Wax King on the map.' : k === 'egg' && nested(b, seat) ? 'You already have an egg or an Ancient Dragon on the map.' : c.out ? 'The egg has to lie right next to one of your troops, outside of the bases and not on an essence field.' : c.well ? 'The Essence Factory only fits on an essence field outside of the bases, where one of your troops stands.' : 'That is outside your troop zone.';
       const push = c.kind === 'building' && (v => v && !isB(v) && v)(at(b, x, y)); const to = push && (asides(b, x, y).find(q => q[0] === m.px && q[1] === m.py) || shove(b, seat, x, y));
       P.essence -= c.cost; if (slot) P.kept = null; else P.hand[m.i | 0] = P.queue.shift(); P.queue.push(k); ev(b, 'card', { o: seat, k });
       if (c.kind === 'spell') cast(b, seat, k, x, y, !!m.rot); else if (c.rite) rise(b, seat, at(b, x, y)); else { if (push) { push.x = to[0]; push.y = to[1]; ev(b, 'move', { id: push.id, path: [[x, y], [push.x, push.y]] }); } const w = at(b, x, y); if (w) b.units.splice(b.units.indexOf(w), 1); const n = spawn(b, seat, k, x, y); if (w) { if (w.gate) n.gate = true; if (w.dear) n.dear = true; n.wall = w.tier; n.hp += under(w.hp); n.max += under(w.max); } } return null;
@@ -335,7 +357,7 @@
       if (u.wall) { u.wall = to; u.hp += more; u.max += more; } else { u.tier = to; u.hp += WALLS[to].hp - u.max; u.max = WALLS[to].hp; u.dmg = WALLS[to].dmg; u.range = WALLS[to].range; } ev(b, 'up', { id: u.id, x: u.x, y: u.y }); return null;
     }
     if (m.a === 'gate') { if (u.k !== 'wall' && !u.wall) return 'Only a wall can become a gate.'; if (u.gate) return 'This is a gate already.'; if (P.essence < RULES.gate) return 'Not enough essence.'; P.essence -= RULES.gate; u.gate = true; ev(b, 'up', { id: u.id, x: u.x, y: u.y }); return null; }
-    if (m.a === 'hatch') { if (u.k !== 'egg') return 'Only an egg can hatch.'; if (u.stun) return u.shock ? 'It is shocked.' : 'It is frozen.'; const n = u.age - 1; u.k = 'ancient'; u.len = 1 + n; u.body = []; u.dmg = brood(n + 1)[1]; u.range = 2; delete u.age; ev(b, 'hatch', { id: u.id, x: u.x, y: u.y }); return null; }
+    if (m.a === 'hatch') { if (u.k !== 'egg') return 'Only an egg can hatch.'; if (u.stun) return u.shock ? 'It is shocked.' : 'It is frozen.'; const n = u.age - 1; u.k = 'ancient'; u.hp += SCALES; u.max += SCALES; u.len = 1 + n; u.body = []; u.dmg = brood(n + 1)[1]; u.range = 2; delete u.age; ev(b, 'hatch', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'raze') { if (u.k !== 'wall') return 'Only walls can be torn down.'; b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); return null; }
     if (m.a === 'buff') { const f = Object.hasOwn(BUFFS, m.kind) && BUFFS[m.kind]; if (!f || !(coach(u).buffs || []).includes(m.kind) || !buffable(b, u, m.kind).includes(t)) return boosts(u).includes(m.kind) ? u.k === 'banner' && t && (t.fed || []).includes(u.id) ? 'This Standard Bearer has boosted that troop already.' : 'That troop is out of reach or has this boost already.' : 'This boost is already given.'; u.left--; u.gave = (u.gave || []).concat(m.kind); t.got = (t.got || []).concat(mark(u, m.kind)); t.up = (t.up || []).concat(m.kind); if (u.k === 'banner') t.fed = (t.fed || []).concat(u.id); t.dmg += f.dmg; t.hp += f.hp; t.max += f.hp; ev(b, 'buff', { id: t.id, x: t.x, y: t.y }); return null; }
     if (m.a === 'ride') { if (!(u.id in b.moved) && actsLeft(b) < 1) return 'Your 3 actions are used.'; if (!ridable(b, u).includes(t)) return 'No beast next to the Poacher.'; t.rider = true; t.left = u.left; if (u.gave) t.gave = u.gave.slice(); if (u.got) t.got = (t.got || []).concat(u.got); if (u.up) t.up = (t.up || []).concat(u.up); if (u.fed) t.fed = (t.fed || []).concat(u.fed); t.hp += u.hp; t.max += u.max; t.dmg += u.dmg; b.units.splice(b.units.indexOf(u), 1); spent(b, b.moved, u, 0); b.moved[t.id] = 99; b.last = t.id; ev(b, 'move', { id: u.id, path: [[u.x, u.y], [t.x, t.y]] }); ev(b, 'join', { id: u.id, to: t.id, x: t.x, y: t.y, d: u.hp, ride: true }); return null; }
@@ -350,23 +372,23 @@
       if (isB(u)) { fire(b, u, [t].concat(c.all ? l.filter(v => v !== t && v.k !== 'rock') : [])); return null; }
       if (c.fire) { const F = line(b, u, t), e = F[F.length - 1][1], d = power(b, u); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, d, u, z)); return null; }
       const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1], heal: !!c.heal }); if (c.heal) { if (c.mould && t.k === 'waxarmy') { const per = crowned(t), n = Math.min(5, count(b, t) + 2); t.max = Math.max(t.max, n * per); mend(b, t, 2 * per); } else mend(b, t, c.heal); return null; }
-      const d = power(b, u, t); if (u.k === 'ram') { u.hits = swing(b, u, t) + 1; u.prey = t.id; } if (hurt(b, t, d, u, z)) return null; if (c.glue && !isB(t) && !card(t).noFreeze) { t.glue = 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y, glue: true }); } if (c.stun && !isB(t) && !card(t).noFreeze) { t.stun = true; delete t.shock; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
+      const d = power(b, u, t); if (u.k === 'ram') { u.hits = swing(b, u, t) + 1; u.prey = t.id; } const dead = hurt(b, t, d, u, z); if (c.sweep) for (const v of l) if (v !== t && v.k !== 'rock' && b.winner == null && b.units.includes(v)) hurt(b, v, d, u, spot(u, v)); if (dead) return null; if (c.glue && !isB(t) && !card(t).noFreeze) { t.glue = 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y, glue: true }); } if (c.stun && !isB(t) && !card(t).noFreeze) { t.stun = true; delete t.shock; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
     }
     return 'Unknown move.';
   }
   /* Anchoron takes over the troop that called him: its life and damage on top of his own, its steps and its range */
   function rise(b, seat, u) {
     if (u.kb) crown(u, false); b.units.splice(b.units.indexOf(u), 1); const n = { id: ++b.id, k: 'anchoron', o: seat, x: u.x, y: u.y, hp: CARDS.anchoron.hp + u.hp, max: CARDS.anchoron.hp + u.max, dmg: CARDS.anchoron.dmg + power(b, u), range: u.range, move: u.move || card(u).move, book: true, from: u.k }; if (u.got) { n.got = u.got; n.up = u.up; n.fed = u.fed; } if (card(u).slow) { n.slow = true; n.rest = u.rest; } if (u.stun) n.stun = true;
-    b.units.push(n); for (const m of [b.moved, b.struck]) if (u.id in m) m[n.id] = m[u.id]; if (b.last === u.id) b.last = n.id; tune(b); ev(b, 'summon', { id: n.id, from: u.id, x: n.x, y: n.y });
+    b.units.push(n); if (u.k === 'waxking') tune(b); for (const m of [b.moved, b.struck]) if (u.id in m) m[n.id] = m[u.id]; if (b.last === u.id) b.last = n.id; tune(b); ev(b, 'summon', { id: n.id, from: u.id, x: n.x, y: n.y });
   }
   function cast(b, seat, k, x, y, rot) {
     const A = area(b, k, x, y, rot), hit = u => u.k !== 'bell' && A.some(c => on(u, c[0], c[1])); ev(b, 'spell', { k, x, y, cells: A });
-    for (const u of b.units) if (u.k === 'archmage' && u.o === seat) { const [h, d] = lore(CARDS[k].cost); u.hp += h; u.max += h; u.dmg += d; ev(b, 'buff', { id: u.id, x: u.x, y: u.y }); }
+    for (const u of b.units) if (u.k === 'archmage' && u.o === seat) { const was = u.lore || [0, 0], got = lore(CARDS[k].cost).map((v, i) => Math.min(v, PEAK[i] - was[i])); if (!got[0] && !got[1]) continue; /* he knows it all */ u.lore = [was[0] + got[0], was[1] + got[1]]; u.hp += got[0]; u.max += got[0]; u.dmg += got[1]; ev(b, 'buff', { id: u.id, x: u.x, y: u.y }); }
     const l = b.units.filter(hit);
     if (k === 'bolt') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 40)); if (k === 'dart') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 10)); if (k === 'inferno') l.filter(u => foes(b, u.o, seat)).forEach(u => hurt(b, u, 30));
     if (k === 'quake') l.filter(u => foes(b, u.o, seat) && isB(u)).forEach(u => hurt(b, u, 20)); if (k === 'heal') l.filter(u => !foes(b, u.o, seat) && !isB(u) && !card(u).noHeal).forEach(u => mend(b, u, 20));
     if (k === 'book') { const u = l.find(u => !isB(u) && !u.book && !foes(b, u.o, seat)); u.book = true; u.hp += 15; u.max += 15; u.dmg += 5; ev(b, 'buff', { id: u.id, x, y }); }
-    if (k === 'tornado') { const c = { x, y }; b.units.filter(u => foes(b, u.o, seat) && !isB(u) && !u.body && !card(u).noPull && !safe(b, seat, u.x, u.y) && Math.max(Math.abs(u.x - x), Math.abs(u.y - y)) <= 2).sort((p, q) => dist(p, c) - dist(q, c)).forEach(u => { const s = area(b, k, x, y).filter(([X, Y]) => !at(b, X, Y)).map(([X, Y]) => ({ x: X, y: Y })).sort((p, q) => dist(p, c) - dist(q, c))[0]; if (s && dist(s, c) < dist(u, c)) { const f = [u.x, u.y]; u.x = s.x; u.y = s.y; ev(b, 'move', { id: u.id, path: [f, [s.x, s.y]] }); } }); }
+    if (k === 'tornado') for (const p of pulls(b, seat, x, y)) { const u = get(b, p.id); u.x = p.to[0]; u.y = p.to[1]; ev(b, 'move', { id: u.id, path: [p.from, p.to] }); }
   }
   /* guarded walls shoot by themselves the moment an enemy troop comes into their range or fights there, once per round, or at the end of their owner's turn.
      Towers do that only once between two essence rounds; every other shot is an attack their owner makes. Either way it is one of his three actions: a free shot in the turn of somebody else is taken off his next turn (debt) */
@@ -379,21 +401,21 @@
   const line = (b, u, t) => { const z = spot(u, cells(t).length > 1 ? { x: t.x, y: t.y, body: null, ...(q => q.length ? { x: q[0][0], y: q[0][1], body: q.slice(1) } : {})(cells(t).filter(c => near(b, u, { x: c[0], y: c[1] }, reach(b, u), card(u).fly))) } : t), L = Math.hypot(z[0] - u.x, z[1] - u.y) || 1, X = (z[0] - u.x) / L, Y = (z[1] - u.y) / L, dep = c => (c[0] - u.x) * X + (c[1] - u.y) * Y, on = v => cells(v).filter(c => dep(c) > .3 && Math.abs((c[0] - u.x) * Y - (c[1] - u.y) * X) < .4 && near(b, u, { x: c[0], y: c[1] }, reach(b, u), card(u).fly)).sort((p, q) => dep(p) - dep(q))[0]; return [[t, z]].concat(b.units.filter(v => v !== t && v.k !== 'rock' && canHit(b, u, v)).map(v => [v, on(v)]).filter(p => p[1])).sort((p, q) => dep(p[1]) - dep(q[1])); };
   const canPay = (b, w) => w.k === 'wall' || b.players[w.o].horde || (w.o === b.turn ? actsLeft(b) > 0 : (b.players[w.o].debt || 0) < RULES.acts), pay = (b, w) => { if (w.k === 'wall' || b.players[w.o].horde) return; if (w.o === b.turn) b.acts++; else b.players[w.o].debt = (b.players[w.o].debt || 0) + 1; };
   function guard(b, u) {
-    if (!u || isB(u)) return; for (const w of b.units.filter(w => isB(w) && w.dmg > 0 && !tired(w) && !w.stun && foes(b, w.o, u.o))) { if (b.winner != null || !b.units.includes(u)) return; if (!b.units.includes(w) || !inReach(b, w, u) || !canPay(b, w)) continue; tire(w); pay(b, w); fire(b, w, [u].concat(card(w).all ? b.units.filter(t => t !== u && !isB(t) && inReach(b, w, t)) : [])); }
+    if (!u || isB(u)) return; for (const w of b.units.filter(w => isB(w) && w.dmg > 0 && !tired(w) && !w.stun && foes(b, w.o, u.o))) { if (b.winner != null || !b.units.includes(u)) return; if (!b.units.includes(w) || !inReach(b, w, u) || !canPay(b, w)) continue; tire(w); pay(b, w); /* whoever comes into reach sets it off, but it shoots at the weakest one it can reach */ const l = b.units.filter(t => !isB(t) && foes(b, w.o, t.o) && inReach(b, w, t)).sort((p, q) => p.hp - q.hp || (q === u) - (p === u)); fire(b, w, l); }
   }
   /* survival: on top of the fields it holds, the castle gets essence every turn, more and more, and more actions. Every ten rounds its new troops get stronger */
   const hordeRank = r => Math.floor((r - 1) / 10), hordeIncome = b => .9 * (1.5 + b.round * .3 + Math.max(0, b.round - 15) * .3) * (1 + .9 * (b.siege - 1)), five = v => Math.round(v / 5) * 5;
   function endTurn(b) {
     /* survival with two or three: the castle answers after every single defender. Each of its troops still walks and attacks only once per round, so it keeps what they did (P.did) until the round is over */
     const o = b.turn, H = b.siege && b.players[3], line = b.siege ? [0, 1, 2].filter(i => !b.players[i].out) : null, more = o === 3 && line && line.find(i => i > H.after);
-    if (o === 3 && more != null) { H.did = { moved: b.moved, struck: b.struck }; b.turn = more; b.acts = 0; b.moved = {}; b.struck = {}; b.last = null; const d = Math.min(RULES.acts, b.players[more].debt || 0); if (d) b.acts = d; delete b.players[more].debt; ev(b, 'turn', d ? { o: more, owed: d } : { o: more }); huts(b, more); return; }
+    if (o === 3 && more != null) { H.did = { moved: b.moved, struck: b.struck }; b.turn = more; b.acts = 0; b.moved = {}; b.struck = {}; delete b.twice; b.last = null; const d = Math.min(RULES.acts, b.players[more].debt || 0); if (d) b.acts = d; delete b.players[more].debt; ev(b, 'turn', d ? { o: more, owed: d } : { o: more }); huts(b, more); return; }
     // towers and walls with archers shoot by themselves
     for (const u of b.units.filter(u => u.o === o && isB(u) && u.dmg > 0)) {
       if (b.winner != null) return;
       const wall = u.k === 'wall'; if (wall && u.shot) { delete u.shot; continue; } if (u.stun || tired(u) || !b.units.includes(u) || !canPay(b, u)) continue; const l = b.units.filter(t => (wall || !isB(t)) && inReach(b, u, t)).sort((p, q) => isB(p) - isB(q) || p.hp - q.hp); if (l.length) { if (!wall) { tire(u); pay(b, u); } fire(b, u, l); }
     }
     b.units.forEach(u => { if (u.o === o) { delete u.glue; if (u.stun > 1) u.stun = 1; else { delete u.stun; delete u.shock; } } }); if (b.winner != null) return;
-    let next = false; if (b.siege) { if (o === 3) { b.round++; next = true; b.turn = line[0]; delete H.did; } else { b.turn = 3; H.after = o; } } else { const i = b.order.indexOf(o), n = b.order.length; let k = 1; while (k < n && b.players[b.order[(i + k) % n]].out) k++; if (i + k >= n) { b.round++; next = true; } b.turn = b.order[(i + k) % n]; } b.acts = 0; b.moved = {}; b.struck = {}; b.last = null; const s = b.turn, owed = Math.min(RULES.acts, b.players[s].debt || 0); if (owed) b.acts = owed; delete b.players[s].debt;
+    let next = false; if (b.siege) { if (o === 3) { b.round++; next = true; b.turn = line[0]; delete H.did; } else { b.turn = 3; H.after = o; } } else { const i = b.order.indexOf(o), n = b.order.length; let k = 1; while (k < n && b.players[b.order[(i + k) % n]].out) k++; if (i + k >= n) { b.round++; next = true; } b.turn = b.order[(i + k) % n]; } b.acts = 0; b.moved = {}; b.struck = {}; delete b.twice; b.last = null; const s = b.turn, owed = Math.min(RULES.acts, b.players[s].debt || 0); if (owed) b.acts = owed; delete b.players[s].debt;
     if (b.round > RULES.rounds && !b.clocked && !b.siege) { const H = {}; b.units.forEach(u => { if (u.k === 'bell') H[side(b, u.o)] = (H[side(b, u.o)] || 0) + u.hp; }); const l = Object.entries(H).sort((p, q) => q[1] - p[1]); b.winner = l.length > 1 && l[0][1] === l[1][1] ? -1 : +l[0][0]; ev(b, 'win', { o: b.winner }); return; }
     if (next && (b.round - 1) % RULES.every === 0) { b.units.forEach(u => { delete u.auto; if (u.k === 'egg' && u.age < 7) { const d = brood(u.age + 1)[0] - brood(u.age)[0]; u.age++; u.hp += d; u.max += d; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l });
       for (const u of b.units.slice()) { if (u.k === 'digger' && fieldAt(b, u.x, u.y)) u.dug = (u.dug || 0) + 1; const w = card(u).wear; if (w) { u.max -= w; hurt(b, u, w); } } }
@@ -402,16 +424,22 @@
   }
   function huts(b, s) {
     for (const u of b.units.filter(u => u.o === s)) {
-      if (u.k === 'waxhut') { const d = DIR.map(([a, c]) => [u.x + a, u.y + c]).filter(c => MAPS[b.map].has.has(c.join()) && !at(b, c[0], c[1])).sort((p, q) => p[0] - q[0])[0]; if (d) spawn(b, s, 'waxsoldier', d[0], d[1]); }
+      if (u.k === 'waxhut' && (u.brew = (u.brew || 0) + 1) % 2 === 0) { const d = DIR.map(([a, c]) => [u.x + a, u.y + c]).filter(c => MAPS[b.map].has.has(c.join()) && !at(b, c[0], c[1])).sort((p, q) => p[0] - q[0])[0]; if (d) spawn(b, s, 'waxsoldier', d[0], d[1]); }
     }
   }
 
   /* walking distance to a point, walls and troops count as extra steps */
   function field(b, goal, fly) { const D = new Map([[goal.join(), 0]]), q = [goal]; while (q.length) { q.sort((p, r) => D.get(p.join()) - D.get(r.join())); const [x, y] = q.shift(); for (const [dx, dy] of DIR8) { if (!fly && shut(b, x, y, dx, dy)) continue; const k = (x + dx) + ',' + (y + dy); if (!MAPS[b.map].has.has(k)) continue; const w = at(b, x + dx, y + dy), d = D.get(x + ',' + y) + 1 + (w && !fly ? w.k === 'wall' || w.k === 'rock' ? 3 : 1 : 0); if (!D.has(k) || d < D.get(k)) { D.set(k, d); q.push([x + dx, y + dy]); } } } return D; }
+  /* how far every field is from the goal for this troop: what stands in the way costs extra, so it rather walks around it */
+  function trek(b, u, goal) {
+    const fly = card(u).fly, D = new Map([[goal.join(), 0]]), q = [[0, goal]]; while (q.length) { let i = 0; for (let j = 1; j < q.length; j++) if (q[j][0] < q[i][0]) i = j; const [d, [x, y]] = q.splice(i, 1)[0]; if (d > D.get(x + ',' + y)) continue;
+      for (const [dx, dy] of DIR8) { const X = x + dx, Y = y + dy, k = X + ',' + Y; if (!MAPS[b.map].has.has(k) || !fly && shut(b, X, Y, -dx, -dy)) continue; const w = at(b, X, Y), e = d + 1 + (dx && dy ? .001 : 0) + (!w || w === u || fly || passes(b, u, w) ? 0 : isB(w) || w.k === 'wall' || w.k === 'rock' ? 12 : 3); if (!D.has(k) || e < D.get(k)) { D.set(k, e); q.push([e, [X, Y]]); } } }
+    return D;
+  }
   /* how long the events after number n are seen, in ms of real time */
   const SEEN = { shot: 750, hit: 160, die: 160, spell: 650, spawn: 450, card: 900, heal: 200, buff: 250, up: 250, boom: 260, hatch: 700, out: 900, prize: 1100, send: 900, essence: 2300, turn: 1150, shop: 900, join: 300, summon: 1700 };
   const span = (b, n) => { let ms = 0; for (const e of b.events) if (e.n > n) ms += e.t === 'move' ? (e.path.length - 1) * 380 : SEEN[e.t] || 0; return ms * RULES.pace; };
   const view = (b, seat) => ({ ...b, players: b.players.map((p, i) => i === seat ? { ...p, queue: [p.queue[0]] } : MAPS[b.map].shared && !foes(b, i, seat) ? { ...p, queue: p.queue.slice().sort() } : { ...p, essence: 0, hand: [], queue: [], kept: null }) });
-  const api = { hordeRank, CROWN, SEEN, asleep, extra, mates, king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
+  const api = { encore, AGAIN, trek, PEAK, SCALES, pulls, hordeRank, CROWN, SEEN, asleep, extra, mates, king, THIRST, brood, nested, under, GROUPS, actsLeft, all, flies, sees, line, held, boosts, cells, on, spot, asides, tired, hooks, count, middle, safe, sources, homeOf, fieldAt, untilEssence, near, wallCost, wallPrice, raise, lore, stepsLeft, hitsLeft, side, foes, DEFENCE, span, RULES, CARDS, WALLS, BUFFS, DECK, STARTER, MAPS, make, act, moves, targets, buffable, ridable, placeable, area, income, power, reach, view, okDeck, at, get, isB, wellAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWB = api;
 })(typeof self !== 'undefined' ? self : this);

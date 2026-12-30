@@ -11,20 +11,20 @@
     wax: { core: ['digger', 'waxking', 'waxarmy', 'waxsoldier'], more: ['waxhut', 'waxdragon', 'colossus', 'waxgiant', 'waxarcher', 'waxarcher', 'waxmage', 'candlemaker', 'miner'] },
     beasts: { core: ['digger', 'poacher', 'bear', 'wolf'], more: ['banner', 'bat', 'dragon', 'archer', 'crossbow', 'ram', 'bandit', 'black', 'miner'] },
     fortress: { core: ['digger', 'bowtower', 'catapult', 'crossbow'], more: ['tesla', 'firetower', 'repair', 'factory', 'bandit', 'mountain', 'minigolem', 'golem', 'shield', 'archer', 'giant', 'miner'] },
-    ritual: { core: ['digger', 'book', 'anchoron', 'knight'], more: ['bandit', 'waxarmy', 'crossbow', 'archer', 'shield', 'wolf', 'miner', 'waxgiant'] },
-    nest: { core: ['digger', 'egg', 'shield', 'archer'], more: ['bear', 'harpoon', 'icemage', 'knight', 'crossbow', 'healer', 'miner', 'catapult', 'olddragon'] },
-    siege: { core: ['digger', 'ram', 'catapult', 'knight'], more: ['minigolem', 'mountain', 'miner', 'banner', 'archer', 'crossbow', 'healer', 'golem', 'quake', 'repair'] },
+    ritual: { core: ['digger', 'book', 'anchoron', 'knight'], more: ['berserker', 'bandit', 'waxarmy', 'crossbow', 'archer', 'shield', 'wolf', 'miner', 'waxgiant'] },
+    nest: { core: ['digger', 'egg', 'shield', 'archer'], more: ['samurai', 'bear', 'harpoon', 'icemage', 'knight', 'crossbow', 'healer', 'miner', 'catapult', 'olddragon'] },
+    siege: { core: ['digger', 'ram', 'catapult', 'knight'], more: ['minigolem', 'mountain', 'miner', 'banner', 'archer', 'crossbow', 'healer', 'samurai', 'golem', 'quake', 'repair'] },
     sky: { core: ['digger', 'dragon', 'waxdragon', 'bat'], more: ['mage', 'banner', 'crossbow', 'miner', 'shield', 'bandit', 'ram', 'black'] },
     wizards: { core: ['digger', 'mage', 'icemage', 'inferno', 'bolt'], more: ['shield', 'olddragon', 'factory', 'miner', 'knight', 'heal', 'tornado', 'giant', 'dart'] },
     graves: { core: ['digger', 'necro', 'waxsoldier', 'bandit'], more: ['bat', 'wolf', 'archer', 'waxgiant', 'shield', 'knight', 'crossbow', 'miner', 'mage', 'powder', 'waxarmy'] },
     towers: { core: ['digger', 'builder', 'bowtower', 'firetower'], more: ['tesla', 'shield', 'repair', 'crossbow', 'miner', 'bandit', 'archer', 'olddragon', 'catapult', 'factory'] },
     pack: { core: ['digger', 'alpha', 'wolf', 'bat', 'bear'], more: ['poacher', 'archer', 'miner', 'crossbow', 'bandit', 'shield', 'healer'] },
     spells: { core: ['digger', 'archmage', 'bolt', 'quake', 'tornado'], more: ['shield', 'archer', 'bandit', 'knight', 'miner', 'waxgiant', 'crossbow', 'dart'] },
-    army: { core: ['digger', 'knight', 'archer', 'banner'], more: ['bandit', 'shield', 'healer', 'giant', 'black', 'crossbow', 'miner', 'ram', 'harpoon', 'bear'] }
+    army: { core: ['digger', 'knight', 'archer', 'banner'], more: ['berserker', 'samurai', 'bandit', 'shield', 'healer', 'giant', 'black', 'crossbow', 'miner', 'ram', 'harpoon', 'bear'] }
   };
   /* in a team the two decks should work together: one holds the ground, the other strikes or supports. Every idea lists the ideas that fit it best */
   const PARTNERS = { wax: ['towers', 'fortress', 'wizards', 'army'], beasts: ['fortress', 'spells', 'towers', 'wizards'], fortress: ['sky', 'wizards', 'pack', 'beasts', 'nest', 'wax'], ritual: ['fortress', 'towers', 'army', 'wizards'], nest: ['fortress', 'towers', 'army', 'pack'], siege: ['wizards', 'sky', 'spells', 'towers'], sky: ['fortress', 'towers', 'army', 'siege'], wizards: ['fortress', 'towers', 'siege', 'army', 'wax'], graves: ['army', 'fortress', 'towers', 'wizards'], towers: ['sky', 'wizards', 'pack', 'wax', 'nest', 'beasts'], pack: ['towers', 'fortress', 'spells', 'wizards'], spells: ['pack', 'army', 'wax', 'beasts', 'fortress'], army: ['spells', 'wizards', 'sky', 'graves', 'towers'] };
-  const fine = d => { const c = d.map(k => CARDS[k]), cost = c.reduce((s, v) => s + v.cost, 0) / 8, sp = c.filter(v => v.kind === 'spell').length; return cost <= (d.includes('anchoron') ? 5.4 : 4.5) && c.filter(v => v.cost <= 3).length >= 3 && sp !== 1 + (d.includes('book') && d.includes('anchoron') ? 9 : 0) && sp <= 3 && c.filter(v => v.dmg && !v.siege && v.kind !== 'spell').length >= 3 && c.some(v => v.air && v.dmg) && c.some(v => v.siege || v.dmg >= 20); };
+  const fine = d => { const c = d.map(k => CARDS[k]), cost = c.reduce((s, v) => s + v.cost, 0) / 8, sp = c.filter(v => v.kind === 'spell').length; return cost <= (d.includes('anchoron') ? 6 : 4.5) && c.filter(v => v.cost <= 3).length >= 3 && sp !== 1 + (d.includes('book') && d.includes('anchoron') ? 9 : 0) && sp <= 3 && c.filter(v => v.dmg && !v.siege && v.kind !== 'spell').length >= 3 && c.some(v => v.air && v.dmg) && c.some(v => v.siege || v.dmg >= 20); };
   /* how well each idea did when the computer played it against all others (Hard against Hard, 6 games per pair, 27.-28.12.2026): % of games won. The Defence ideas lose most because towers are hard to play well */
   const STRENGTH = { graves: 85, ritual: 71, pack: 67, sky: 64, beasts: 60, army: 56, nest: 53, siege: 44, wax: 40, wizards: 39, spells: 36, fortress: 19, towers: 15 };
   /* Easy and Normal take any idea. Hard leaves out the four weakest. Master only plays the strongest ones, the better the idea the more often */
@@ -55,7 +55,7 @@
     if (u.k === 'egg') return .25 * Math.pow(B.brood(u.age)[0], .6) * r + .13 * B.brood(u.age)[1] * (.5 + .5 * r) + 1.5 + (u.age < 7 ? 1.1 : -1.4);
     const pw = B.power(b, u), rng = B.reach(b, u), mv = u.move || c.move || 0; let a = .11 * pw * (1 + .22 * (rng - 1)) * (c.kind === 'building' ? .8 : 1 + .12 * (mv - 1)); if (c.siege) a *= .8;
     if (c.fly) a += .5; if (c.stun || c.all) a += 1; if (c.glue) a += .6; if (c.fire) a += .4; if (c.hook) a += .8; if (c.splash) a += .5; if (c.heal) a += c.fix ? .7 : 1.7; if (u.left) a += u.left * 1.05; if (c.boom) a += 1.5; if (c.slow) a -= .4; if (c.ramp) a += .8;
-    if (u.k === 'digger') a += .7; if (u.k === 'waxhut') a += 3; if (u.k === 'factory') a += .8; if (u.k === 'waxking') a += .8; if (u.k === 'builder') a += 2.5; if (u.k === 'archmage') a += 2; if (u.k === 'necro') a += 2.2;
+    if (u.k === 'digger') a += .7; if (u.k === 'waxhut') a += 1.8; if (u.k === 'factory') a += .8; if (u.k === 'waxking') a += .8; if (u.k === 'builder') a += 2.5; if (u.k === 'archmage') a += 2; if (u.k === 'necro') a += 2.2;
     return a * (.55 + .45 * r) + body;
   }
   const bell = h => Q.bell * Math.sqrt(Math.max(0, h) / 100);

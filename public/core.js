@@ -10,6 +10,7 @@
     siege2: { name: 'Survival duo', size: 2, min: 2, teams: false, siege: true, text: 'Two defend one bell against the Dark Castle. Every field one of you holds gives essence to all of you' },
     siege3: { name: 'Survival trio', size: 3, min: 3, teams: false, siege: true, text: 'Three defend one bell against the Dark Castle. Every field one of you holds gives essence to all of you' },
     master1: { name: 'Game Master 1v1', size: 2, min: 2, teams: false, gm: true, duel: true, text: 'A duel of two others. You host, watch and see both decks' },
+    master3: { name: 'Game Master 1v1v1', size: 3, min: 3, teams: false, gm: true, tri: true, text: 'Three others fight. You host, watch and see every deck' },
     master: { name: 'Game Master', size: 4, min: 2, teams: false, gm: true, text: 'Free for all for up to four. You host, watch and see every deck' }
   };
   /* prize: seconds for whoever breaks a bell while the battle goes on; with a fixed time per turn they count for the running turn. */
@@ -89,7 +90,7 @@
     fight(r) {
       clearInterval(r.timer); r.timer = null; r.phase = 'battle'; r.left = 0;
       const used = [], ideas = [];
-      const siege = MODES[r.mode].siege, castle = l => [0, 1, 2].map(i => l[i] || null).concat({ name: 'Dark Castle', crest: 'eye', horde: true }); r.war = War.make(siege ? 'siege' : MODES[r.mode].duel ? 'duel' : r.mode === 'teams' ? 'team' : r.mode === 'three' ? 'tri' : 'quad', (siege ? castle : l => l)(r.slots.map((s, i) => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), ideas[i] = d.idea, d))(Bot.deck(Math.random, used, r.mode === 'teams' ? ideas[i ^ 1] : null, s.level || r.level || 'normal')) } : this.players.get(s.id))), Math.random, siege ? [0, 0, 0, 1] : r.mode === 'teams' ? [0, 0, 1, 1] : null);
+      const siege = MODES[r.mode].siege, castle = l => [0, 1, 2].map(i => l[i] || null).concat({ name: 'Dark Castle', crest: 'eye', horde: true }); r.war = War.make(siege ? 'siege' : MODES[r.mode].duel ? 'duel' : r.mode === 'teams' ? 'team' : r.mode === 'three' || MODES[r.mode].tri ? 'tri' : 'quad', (siege ? castle : l => l)(r.slots.map((s, i) => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), ideas[i] = d.idea, d))(Bot.deck(Math.random, used, r.mode === 'teams' ? ideas[i ^ 1] : null, s.level || r.level || 'normal')) } : this.players.get(s.id))), Math.random, siege ? [0, 0, 0, 1] : r.mode === 'teams' ? [0, 0, 1, 1] : null);
       if (r.map !== 'random') r.war.theme = +r.map;
       r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot, level: s.level, picked: s.picked } : { id: '', bot: true }); while (siege && r.seats.length < 4) r.seats.push({ id: '', bot: true }); const ms = siege ? 0 : TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.war.prize = TIMES[r.time].prize; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
     }
@@ -148,7 +149,7 @@
     do_leave(p) { this.leaveRoom(p); }
     leaveRoom(p) {
       const r = p.room && this.rooms.get(p.room); p.room = null; if (!r) return;
-      const i = r.slots.findIndex(s => s && s.id === p.id); if (i >= 0) r.slots[i] = null; if (r.gm === p.id) { r.gm = null; r.mode = MODES[r.mode].duel ? 'duel' : 'ffa'; } // without its game master it goes on as a free for all
+      const i = r.slots.findIndex(s => s && s.id === p.id); if (i >= 0) r.slots[i] = null; if (r.gm === p.id) { r.gm = null; r.mode = MODES[r.mode].duel ? 'duel' : MODES[r.mode].tri ? 'three' : 'ffa'; } // without its game master it goes on as a free for all
       const next = r.gm ? { id: r.gm } : r.slots.find(s => s && !s.bot);
       if (!next) { this.stop(r); this.rooms.delete(r.code); return; }
       this.say(r, null, p.name + ' left');
