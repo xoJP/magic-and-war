@@ -95,7 +95,7 @@
     maps('pMap', cMap); picker('pTime', cTime); levels(); show('pTime', !sv); show('pLevel', !gm && !solo); show('pRoom', !solo); for (const b of $('cOpen').children) b.setAttribute('aria-pressed', (b.dataset.open === '1') === cOpen);
   }
   const clockText = t => TIMES[t].min ? `${TIMES[t].min} minutes each for the whole battle. Your clock only runs on your turn. Breaking a bell gives extra time.` : 'No clock for the battle, 90 seconds for every turn. Breaking a bell gives 30 seconds more.';
-  const LK = Object.keys(LEVELS), levels = () => put('pLevel', `<b>Bots, and the coins for beating them</b><div class="times lv">${Object.keys(LEVELS).map(k => `<button type="button" data-level="${k}" aria-pressed="${k === cLevel}"><b>${LEVELS[k].name}</b><span class="cn">${Packs.COIN}${Loot.PAY[k]}</span></button>`).join('')}</div>`);
+  const LK = Object.keys(LEVELS), levels = () => put('pLevel', `<b>Bots and coins per win</b><div class="times lv">${Object.keys(LEVELS).map(k => `<button type="button" data-level="${k}" aria-pressed="${k === cLevel}"><b>${LEVELS[k].name}</b><span class="cn">${Packs.COIN}${Loot.PAY[k]}</span></button>`).join('')}</div>`);
   const maps = (id, m) => put(id, `<b>Map: ${mapName(m)}</b><div class="maps">${['random', '0', '1', '2', '3'].map(k => `<button type="button" data-map="${k}" aria-label="${mapName(k)}" aria-pressed="${k === m}">${k === 'random' ? '<i class="rnd4">' + [0, 1, 2, 3].map(i => `<img src="maps/t${i}.webp" alt="">`).join('') + '</i>' : `<img src="maps/t${k}.webp" alt="">`}<span>${mapName(k)}</span></button>`).join('')}</div>`), mapName = k => k === 'random' ? 'Random' : THEMES[k];
   const picker = (id, t) => { put(id, `<b>Thinking time</b><div class="times">${Object.keys(TIMES).map(k => `<button type="button" data-time="${k}" aria-pressed="${k === t}">${TIMES[k].min ? `<b>${TIMES[k].min}</b>min` : '<b>90 s</b>a turn'}</button>`).join('')}</div><p>${clockText(t)}</p>`); };
 
@@ -138,8 +138,8 @@
   function draw() {
     const r = S.room, g = S.party, my = S.me;
     put('meBtn', me.name ? Art.badge(my.name ? my.crest : me.crest) + `<span>${esc(my.name || me.name)}</span>` : '');
-    $('dot').className = 'dot' + (online ? '' : ' off'); $('onTxt').textContent = online ? S.online.length + ' online' : 'Reconnecting';
-    show('home', !r); show('party', !r && !!me.name); show('room', !!r);
+    $('dot').className = 'dot' + (online ? '' : ' off'); put('onTxt', online ? S.online.length + '<em> online</em>' : 'Reconnecting');
+    document.body.classList.toggle('inroom', !!r); show('home', !r); show('party', !r && !!me.name); show('room', !!r);
     scene.set(r ? 'room' : 'home', me.crest);
     // group strip
     const mem_ = g ? g.members : [{ id: my.id, name: my.name, crest: me.crest, live: true }];

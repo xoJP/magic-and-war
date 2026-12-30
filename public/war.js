@@ -210,7 +210,10 @@ const MWWar = (() => {
   /* cards and walls can also be dragged onto the field, like in other card games */
   function dragging() {
     const H = $('wHand'); let d = null; const ghost = document.createElement('canvas'); ghost.id = 'ghost'; ghost.hidden = true; document.body.append(ghost);
-    const over = e => { const r = cv.getBoundingClientRect(), y = e.clientY - (e.pointerType === 'mouse' ? 0 : 36), f = $('free').getBoundingClientRect(); if (e.clientX < f.left || e.clientX > f.right || y < f.top || y > f.bottom + 6) return null; const m = toMap(e.clientX - r.left, y - r.top), c = geo.inv(...m); return geo.M.has.has(c.join()) ? { m, c } : null; };
+    const over = e => { const r = cv.getBoundingClientRect(), y = e.clientY - (e.pointerType === 'mouse' ? 0 : 36), f = $('free').getBoundingClientRect(); if (e.clientX < f.left || e.clientX > f.right || y < f.top || y > f.bottom + 6) return null; const m = toMap(e.clientX - r.left, y - r.top), c = geo.inv(...m);
+      /* a little beside an allowed field still counts: the troop goes to the nearest one */
+      if (sel && sel.t === 'card' && CARDS[sel.k] && CARDS[sel.k].kind !== 'spell' && CARDS[sel.k].cost <= W.players[W.seat].essence) { const l = MWB.placeable(W, W.seat, sel.k); if (!l.some(z => z[0] === c[0] && z[1] === c[1])) { let best = null, far = geo.s * 1.45; for (const z of l) { const [X, Y] = geo.at(z[0], z[1]), q = Math.hypot(X - m[0], Y - m[1]); if (q < far) { far = q; best = z; } } if (best) return { m: geo.at(best[0], best[1]), c: [best[0], best[1]] }; } }
+      return geo.M.has.has(c.join()) ? { m, c } : null; };
     H.addEventListener('pointerdown', e => { const b = e.target.closest('[data-h],[data-lv]'); if (!b || d || !may()) return; const v = d = { b, x: e.clientX, y: e.clientY, X: e.clientX, Y: e.clientY, id: e.pointerId, kind: e.pointerType, on: false }; held = true;
       // tablets may swallow the end of a touch; the touched card itself still hears it
       for (const k of ['touchend', 'touchcancel']) b.addEventListener(k, () => setTimeout(() => { if (d === v) end({ type: k === 'touchend' ? 'pointerup' : 'pointercancel', pointerId: v.id, pointerType: v.kind, clientX: v.X, clientY: v.Y }); }, 60), { once: true }); });

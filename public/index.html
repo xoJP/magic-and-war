@@ -43,14 +43,14 @@ input::placeholder{color:#8aa5a2;font-weight:500}input:focus{outline:0;border-co
 #bar>*{pointer-events:auto}#bar{pointer-events:none;position:fixed;z-index:3;top:0;left:0;right:0;padding:var(--gt) var(--gr) 0 var(--gl);display:flex;align-items:center;gap:8px}
 #meBtn{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;padding:4px 14px 4px 4px;max-width:46vw;text-shadow:0 1px 6px #05181e}#meBtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp{flex:1}.pill{display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--panel);border-radius:3px;font-weight:700;white-space:nowrap}.pill:hover{background:var(--raise)}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--ess);flex:none}.dot.off{background:#e98a5c}.pill svg{width:22px;height:22px;display:block}
+.ot em{font-style:normal}.dot{width:10px;height:10px;border-radius:50%;background:var(--ess);flex:none}.dot.off{background:#e98a5c}.pill svg{width:22px;height:22px;display:block}
 #pv{position:fixed;z-index:3;left:0;right:0;bottom:0;text-align:center;font-size:14px;line-height:1.3;padding:3px 12px max(4px,env(safe-area-inset-bottom,0px));background:var(--deep);color:var(--soft)}
 body.preview{--gb:40px}
 </style>
 <header id="bar">
   <button id="meBtn" aria-label="Change your name and crest"></button><span class="sp"></span>
   <button class="pill" id="monBtn" aria-label="Your coins, open the shop" hidden></button>
-  <button class="pill" id="onBtn" aria-label="Players online"><i class="dot off" id="dot"></i><span id="onTxt">Connecting</span></button>
+  <button class="pill" id="onBtn" aria-label="Players online"><i class="dot off" id="dot"></i><span id="onTxt" class="ot">Connecting</span></button>
   <button class="pill" id="sndBtn" aria-label="Sound"></button>
 </header>
 
@@ -357,6 +357,47 @@ body.fight #pv,body.fight #bar{display:none}
   <div class="f" style="margin:20px 0 0"><label for="bkI">Bring a collection back</label><div class="codebar" style="margin:0"><input type="text" id="bkI" placeholder="Paste the backup code" spellcheck="false" autocomplete="off" style="text-transform:none;letter-spacing:0"><button type="button" class="btn bone" id="bkR">Use it</button></div></div></div></div>
 <div id="unpack" hidden role="dialog" aria-label="Open a pack"><canvas id="ufx"></canvas><div id="uflash"></div><button type="button" class="x" id="ux" aria-label="Close">&times;</button><div id="ustage"></div><div id="ucards"></div><p id="uhint" aria-live="polite"></p><div id="ubtn"></div></div>
 <div id="coach" hidden role="dialog" aria-live="polite"><p id="coachT"></p><button type="button" id="coachX">Skip</button><button type="button" class="btn red" id="coachB" hidden></button><i id="coachN"></i></div><div id="cring" hidden></div>
+<style>
+/* ---- devices: the last word on small, flat and medium screens ---- */
+body.inroom #monBtn{display:none}
+#deck .card .lvs i{width:14px;height:14px}.hand .card .lvs i{width:13px;height:13px;margin-top:-12px}
+/* phones, upright */
+@media(max-width:600px){.mini.ally small span:first-child{display:none}#wmenu{min-height:44px}#all{scroll-padding-bottom:30px}}
+@media(max-width:400px){#onTxt em{display:none}#onTxt{max-width:none}#meBtn{max-width:none;flex:0 1 auto;padding-right:4px}.round .who b,.round .who{font-size:clamp(19px,5.6vw,24px)!important;padding-left:4px;padding-right:4px}.steps>*{min-width:0}}
+@media(max-aspect-ratio:19/20) and (max-height:720px){.box{padding:16px 16px 18px}.top{margin-bottom:12px}#pText{min-height:0;margin:8px 0 12px}.f{margin-bottom:14px}
+ #room{gap:6px}.rhead{gap:6px}.rhead h2{display:none}.rhead .keys{gap:5px;flex-basis:100%}.rhead .keys .pill{min-height:44px;padding:0 9px}.pill.mp span,.pill.clock svg,.cw{display:none}#room .log{display:none}#cOpen span{display:none}#cOpen button{min-height:46px}#pOpts .f{margin-bottom:11px}#pMap .maps button{min-height:0}.f4 .slot canvas{display:none}.field.f4{align-content:center;grid-template-rows:auto auto}.f4 .slot{height:auto}.f4 .slot .kick{top:0;right:0;z-index:2;width:38px!important;height:38px;min-height:38px!important;background:#cfc4aa;color:#15313a}.f4 .plate b{padding:0 30px}.f4 .plate{min-height:96px;display:grid;align-content:center}.f4 .pad{height:auto;min-height:96px;padding:6px}
+ #wend .box{padding:14px 18px 16px}#wend h2{font-size:42px;margin:0 0 4px}#wend p{margin-bottom:8px}.gr{width:76px;height:76px;font-size:54px;margin-bottom:6px}.rc{margin-bottom:6px!important}.gl{margin-bottom:8px;gap:3px;font-size:15px}.rp canvas{width:54px;height:82px}#wendR{margin-bottom:10px}#wendR .btn{margin-top:8px!important}}
+/* phones, lying */
+@media(min-aspect-ratio:1/1) and (max-height:520px){
+ .box{padding:14px 20px}.top{margin-bottom:8px}.top h2{font-size:32px!important}#onTxt em{display:none}
+ #home{gap:14px}#home h1{white-space:nowrap;font-size:min(50px,12.5vh)}.seat.free{width:44px;height:44px}
+ #pText{display:none}.seg{margin-bottom:8px}.sum{margin:8px 0;min-height:46px}.modes button{min-height:64px}.goes .btn{min-height:48px}
+ #pOpts .maps button{min-height:44px}#pMap .maps img{aspect-ratio:auto;height:40px;object-fit:cover}#pMap .rnd4 img{height:20px}#pOpts .pickt>b{margin-bottom:3px;font-size:15px}#pOpts label,#pOpts .lab{margin-bottom:3px;font-size:15px}#cOpen span{display:none}#cOpen button{min-height:44px;padding:8px 12px}#pOpts input{height:44px}
+ .pickt>p{display:none}
+ #mode h3{margin:8px 0 5px}#mode .modes button{min-height:58px}#mode .box{padding-bottom:10px}
+ #pkCol{margin-bottom:8px}#pkL h3,#pkS h3{font-size:22px;margin-bottom:8px}#pkS h3{margin-top:12px;padding-top:10px}#pkL .pks{grid-template-columns:repeat(auto-fill,70px);gap:8px 10px}.shi{padding:8px 4px 6px}.shi canvas{width:54px}.shs{gap:7px;margin-bottom:7px}.sh .buy{min-height:44px;font-size:17px}.shs.t3 .shi canvas{width:42px}
+ /* cards: the deck a bit flatter, so that the chosen card can be read */
+ #mine .card,#mine .hole{height:calc(50vh - 92px)}#deckInfo{min-height:88px;max-height:98px;align-items:stretch}#deckInfo .pic{display:none}#deckInfo .nxt,#deckInfo .fst{display:inline;margin-right:8px}#deckInfo .rar{font-size:13px!important}#deckInfo .bts{align-content:center}#deckInfo .btn{min-height:42px;min-width:84px;padding:0 8px;font-size:14px}
+ /* room */
+ #room .rhead{margin:0 calc(var(--gr) + 118px) 0 clamp(96px,17vw,170px)}#room .rm{padding:0 10px;font-size:19px}
+ /* battle: leaving sits on the map, so the column on the left has room to breathe */
+ #war:not(.gm) #wmenu{position:fixed;z-index:3;left:calc(env(safe-area-inset-left,0px) + 206px);top:max(8px,env(safe-area-inset-top,0px));width:46px;height:46px;min-height:46px;padding:0;justify-content:center;font-size:0;gap:0;border-radius:8px}#war:not(.gm) #wmenu svg{width:24px;height:24px}
+ .foe{align-content:flex-start;padding-bottom:4px}#winfo button{padding-top:2px;padding-bottom:2px;line-height:1.1}.mini.ally{min-height:42px}.own{gap:4px 8px}#winfo{overflow-y:auto;justify-content:flex-start;scrollbar-width:none}#unpack .n1 .uc,#unpack .n2 .uc,#unpack .n3 .uc,#unpack .n4 .uc,#unpack .n5 .uc,#unpack .n6 .uc{--w:min(13.6vw,41vh)}
+ #wend .box{width:min(640px,100%);padding:12px 20px 14px}#wendR{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 20px}.gr{width:60px;height:60px;font-size:42px;margin:0}.rc{margin:0!important;font-size:24px!important}.rps{gap:10px}.rp b{font-size:13px}#wendR .btn{flex:1 0 100%;margin:2px 0 0!important}#wend h2{font-size:34px;margin:0}#wend>.box>p{margin-bottom:6px;font-size:16px}#wquit .box{padding:14px 22px}#wquit .btn{min-height:46px}
+}
+@media(min-aspect-ratio:1/1) and (max-height:520px) and (max-width:760px){#home h1{font-size:34px}.big{padding:0 34px 0 14px!important;font-size:20px!important}#deckInfo .card b{font-size:12px}.keys .code{font-size:15px!important}#room .rhead{margin-left:86px}#meBtn span{max-width:70px}.sheet .box{max-height:100%}}
+/* tablets, lying */
+@media(min-aspect-ratio:1/1) and (min-height:521px) and (max-width:1180px){.dock{grid-template-columns:minmax(296px,1.1fr) minmax(400px,440px) minmax(200px,.8fr);gap:8px 14px}.own .clk{font-size:18px}.own .es b{font-size:30px}#winfo .hd b{font-size:17px}#winfo .hd .st{gap:5px;font-size:15px}#deckInfo{gap:12px;font-size:17px}#deckInfo .pic{width:84px;max-height:130px}#deckInfo .st{flex-wrap:wrap;white-space:normal!important}#deckInfo .st b{font-size:22px}#deckInfo .btn{min-width:80px;font-size:15px;padding:0 10px}}
+@media(min-height:521px) and (max-height:830px) and (min-aspect-ratio:1/1){#wend .box{padding:18px 26px}#wend h2{font-size:48px;margin:0 0 4px}#wend p{margin-bottom:10px}.gr{width:84px;height:84px;font-size:62px;margin-bottom:8px}.gl{margin-bottom:10px}.rp canvas{width:62px;height:94px}#wendR .btn{margin-top:10px!important}#play .box{padding:18px 24px}#pTime p{display:none}#pOpts .f{margin-bottom:13px}}
+/* a finger needs more room than a mouse */
+@media(pointer:coarse){.x{width:48px;height:48px}.kick{width:48px;min-height:48px}.lvb{min-height:44px}#penT,#mapT,#clrT{min-width:50px;min-height:50px}#coachX{min-height:44px;padding:0 8px}}
+/* small cards show the picture first */
+@media(max-aspect-ratio:19/20) and (max-height:720px){#mine .card b,#all .card b,.hand .card b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0!important;font-size:11.5px!important;padding:3px 2px 0!important;letter-spacing:-.3px}#mine .card .st,#all .card .st,.hand .card .st{min-height:17px!important;font-size:12px!important;padding-bottom:2px!important}.card .lvs i{width:11px!important;height:11px!important;margin-top:-10px!important}.card .cost{transform:scale(.82);transform-origin:0 0}#deckInfo .pic{display:none}}
+@media(min-aspect-ratio:1/1) and (max-height:520px){#mine .card b,#all .card b,.hand .card b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0!important;letter-spacing:-.3px}#mine .card .lvs i{width:11px;height:11px;margin-top:-10px}}
+@media(min-aspect-ratio:1/1) and (max-height:520px) and (max-width:760px){#mine .card b,#all .card b,.hand .card b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0!important;font-size:11.5px!important;padding:3px 2px 0!important;letter-spacing:-.3px}#mine .card .st,#all .card .st,.hand .card .st{min-height:17px!important;font-size:12px!important;padding-bottom:2px!important}.card .lvs i{width:11px!important;height:11px!important;margin-top:-10px!important}.card .cost{transform:scale(.82);transform-origin:0 0}}
+.f4 .plate .lvb b{padding:0!important}
+@media(min-aspect-ratio:1/1) and (max-height:520px){.hand .card b{white-space:normal!important;padding:2px 2px 1px!important}.uf b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 3px 0}.uc{--w:min(12.4vw,40vh)}#ucards{gap:6px}#pOpts .f{margin-bottom:6px}#pMore>.btn{min-height:44px}}
+</style>
 <div id="toasts" role="status"></div>
 <div id="net" hidden role="status">Connection lost. Reconnecting</div>
 <div id="pv" hidden>Preview: the other players are examples.</div>
