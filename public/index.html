@@ -98,7 +98,7 @@ body.preview{--gb:40px}
   <div class="top"><h2 id="nameT">Who rides to war?</h2><button type="button" class="x" data-close aria-label="Close">&times;</button></div>
   <div class="f"><label for="nm">Player name</label><input type="text" id="nm" maxlength="16" placeholder="2 to 16 characters" spellcheck="false"></div>
   <div class="f"><span class="lab">Your crest</span><div class="pick" id="crests"></div></div>
-  <button class="btn red full" id="nameGo">Save name</button><p class="bk" id="bkP"><button type="button" data-sheet="backup">Back up my cards</button></p>
+  <button class="btn red full" id="nameGo">Save name</button><p class="bk" id="bkP"><button type="button" data-sheet="backup">Back up my cards</button></p><p class="bk"><button type="button" data-erik="ask" id="erikB" data-own></button></p>
 </form></div>
 
 <style>
@@ -356,7 +356,7 @@ body.fight #pv,body.fight #bar{display:none}
   <button type="button" class="btn red full" id="bkC">Copy backup code</button>
   <div class="f" style="margin:20px 0 0"><label for="bkI">Bring a collection back</label><div class="codebar" style="margin:0"><input type="text" id="bkI" placeholder="Paste the backup code" spellcheck="false" autocomplete="off" style="text-transform:none;letter-spacing:0"><button type="button" class="btn bone" id="bkR">Use it</button></div></div></div></div>
 <div id="unpack" hidden role="dialog" aria-label="Open a pack"><canvas id="ufx"></canvas><div id="uflash"></div><button type="button" class="x" id="ux" aria-label="Close">&times;</button><div id="ustage"></div><div id="ucards"></div><p id="uhint" aria-live="polite"></p><div id="ubtn"></div></div>
-<div id="coach" hidden role="dialog" aria-live="polite"><p id="coachT"></p><button type="button" id="coachX">Skip</button><button type="button" class="btn red" id="coachB" hidden></button><i id="coachN"></i></div><div id="cring" hidden></div>
+<div id="coach" hidden role="dialog" aria-live="polite"><p id="coachT" data-own></p><button type="button" id="coachX">Skip</button><button type="button" class="btn red" id="coachB" hidden></button><i id="coachN"></i></div><div id="cring" hidden></div>
 <style>
 /* ---- devices: the last word on small, flat and medium screens ---- */
 body.inroom #monBtn{display:none}
@@ -402,6 +402,20 @@ body.inroom #monBtn{display:none}
 <div id="net" hidden role="status">Connection lost. Reconnecting</div>
 <div id="pv" hidden>Preview: the other players are examples.</div>
 
+<style>
+/* the first question: Erik or a normal human */
+.erik .hand .card.kept::after{content:"Gemerkt"}.erik .card b{letter-spacing:-.45px}.erik .pair .big{white-space:nowrap;padding:0 10px 0 14px;font-size:clamp(16px,5.2vw,21px)}.erik .pair .cnt{margin-left:6px}
+#gate{position:fixed;inset:0;z-index:80;display:grid;place-items:center;overflow:auto;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:rgba(5,22,28,.93)}#gate[hidden]{display:none}
+#gate>div{width:min(560px,100%);text-align:center}#gate>div[hidden]{display:none}#gate h2{font-size:clamp(34px,9vw,54px);line-height:1;margin-bottom:22px}#gate p{font-size:18px;line-height:1.4;color:var(--soft);margin:0 auto 14px;max-width:44ch}#gate p b{color:var(--bone)}
+.gwho{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gwho button{display:grid;justify-items:center;align-content:end;gap:10px;padding:12px 8px 18px;background:var(--panel);border:2px solid transparent;border-radius:6px;font-size:21px;font-weight:800;line-height:1.15}.gwho button:hover,.gwho button:focus-visible{border-color:var(--ess);background:var(--raise)}.gwho canvas{width:min(170px,100%);height:auto;aspect-ratio:1}
+#gate .btn+.btn{margin-top:10px}
+@media(max-height:480px){#gate h2{font-size:32px;margin-bottom:10px}.gwho canvas{width:120px}.gwho button{padding:6px 8px 10px;gap:4px}#gate p{font-size:16px;margin-bottom:8px;max-width:64ch}#gate .gb{display:grid;grid-template-columns:1fr 1fr;gap:10px}#gate .btn+.btn{margin-top:0}}
+</style>
+<div id="gate" role="dialog" aria-modal="true" aria-label="Erik?" hidden>
+  <div id="gate1"><h2>Are you Erik or a normal human?</h2><div class="gwho"><button type="button" data-erik="ask"><canvas data-k="berserker"></canvas>I am Erik</button><button type="button" data-erik="no"><canvas data-k="knight"></canvas>I am a normal human</button></div></div>
+  <div id="gate2" lang="de" hidden><h2>Achtung, Erik!</h2><p>Im Erik-Modus ist <b>das ganze Spiel auf Deutsch</b>: alle Karten, alle Knöpfe, einfach alles.</p><p>Du kannst jederzeit zurück: Tippe im Menü oben links auf deinen Namen und dann auf <b>„Erik-Modus ausschalten“</b>.</p><p lang="en">Warning: everything will be in German.</p><div class="gb"><button type="button" class="btn red full" data-erik="yes">Ja, ich bin Erik</button><button type="button" class="btn full" data-erik="back">Zurück</button></div></div>
+</div>
+<script src="lang.js"></script>
 <script src="battle.js"></script>
 <script src="bot.js"></script>
 <script src="loot.js"></script>

@@ -52,7 +52,7 @@ const Tut = (() => {
   let shown = '', seen = '';
   function look() {
     raf = requestAnimationFrame(look); const ring = $('cring'), co = $('coach'), free = at >= STEPS.length, T = free && !busy && w.winner == null && w.turn === 0 ? tip() : null, s = free ? T && { t: T[0], of: () => T[1] } : STEPS[at]; if (!s || busy) { ring.hidden = true; co.classList.add('off'); return; } co.classList.remove('off');
-    const sel = MWWar.sel(), h = typeof s.t === 'function' ? s.t(sel) : s.t, k = at + h; if (k !== shown) { shown = k; $('coachT').innerHTML = h; $('coachB').hidden = !s.go; if (s.go) $('coachB').textContent = s.go; co.classList.remove('pop'); void co.offsetWidth; co.classList.add('pop'); $('coachN').style.setProperty('--w', `${at / STEPS.length * 100}%`); }
+    const sel = MWWar.sel(), h = typeof s.t === 'function' ? s.t(sel) : s.t, k = at + h; if (k !== shown) { shown = k; $('coachT').innerHTML = Lang.t(h); $('coachB').hidden = !s.go; if (s.go) $('coachB').textContent = s.go; co.classList.remove('pop'); void co.offsetWidth; co.classList.add('pop'); $('coachN').style.setProperty('--w', `${at / STEPS.length * 100}%`); }
     const o = s.of(sel); let r = null; if (Array.isArray(o)) { if (at + '' + o !== seen) { seen = at + '' + o; MWWar.focus(o[0], o[1]); } const p = MWWar.where(o[0], o[1]); if (p) { const z = p[2] * 1.16; r = [p[0] - z / 2, p[1] - z / 2, z, z]; } } else if (o) { const e = o.closest('button') || o, q = e.getBoundingClientRect(); r = [q.left - 5, q.top - 5, q.width + 10, q.height + 10]; }
     ring.hidden = !r; if (r) ring.style.cssText = `left:${r[0]}px;top:${r[1]}px;width:${r[2]}px;height:${r[3]}px`;
     /* the coach stands where he does not cover the ring */

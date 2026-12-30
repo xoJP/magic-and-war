@@ -72,8 +72,8 @@
   /* sheets */
   function openSheet(id) {
     if (sheet) show(sheet, false); sheet = id; tabSet(id === 'deck' ? 'deck' : ''); if (!id) return; show(id, true);
-    if (id === 'packs') { peek = null; packs(); } if (id === 'news') Packs.paint($('news')); if (id === 'name') { $('bkP').hidden = !mine; $('nm').value = me.name; pick = me.crest; taps = []; $('nameT').textContent = me.name ? 'Name and crest' : 'Choose your name'; $('nameGo').textContent = me.name ? 'Save' : 'Enter'; $('name').querySelector('[data-close]').hidden = !me.name; crests(); }
-    if (id === 'play') { if (!$('rn').value) $('rn').value = me.name + "'s room"; const n = crew(); if (!KINDS[cKind]) cKind = 'battle'; for (const k in KINDS) { if (!KINDS[k].l.includes(cPick[k])) cPick[k] = mem.get('mode_' + k); if (!KINDS[k].l.includes(cPick[k])) cPick[k] = KINDS[k].l[0]; if (n > MODES[cPick[k]].size) cPick[k] = KINDS[k].l.find(m => MODES[m].size >= n && !MODES[m].alone) || cPick[k]; } opts(false); play(); }
+    if (id === 'packs') { peek = null; packs(); } if (id === 'news') Packs.paint($('news')); if (id === 'name') { $('bkP').hidden = !mine; $('nm').value = me.name; pick = me.crest; taps = []; $('nameT').textContent = me.name ? 'Name and crest' : 'Choose your name'; $('nameGo').textContent = me.name ? 'Save name' : 'Enter'; $('name').querySelector('[data-close]').hidden = !me.name; $('erikB').textContent = Lang.on ? 'Erik-Modus ausschalten (Englisch)' : 'Erik mode (everything in German)'; crests(); }
+    if (id === 'play') { if (!$('rn').value) $('rn').value = Lang.t(me.name + "'s room"); const n = crew(); if (!KINDS[cKind]) cKind = 'battle'; for (const k in KINDS) { if (!KINDS[k].l.includes(cPick[k])) cPick[k] = mem.get('mode_' + k); if (!KINDS[k].l.includes(cPick[k])) cPick[k] = KINDS[k].l[0]; if (n > MODES[cPick[k]].size) cPick[k] = KINDS[k].l.find(m => MODES[m].size >= n && !MODES[m].alone) || cPick[k]; } opts(false); play(); }
     if (id === 'mode' && S && S.room) put('rModes', Object.keys(KINDS).map(k => `<h3>${KINDS[k].name}</h3>` + tiles(KINDS[k].l.filter(m => !MODES[m].alone), S.room.mode)).join(''));
     if (id === 'side') $('sideFind').value = ''; if (id === 'deck') { draft = decks[slot].slice(); swap = null; look = innerWidth > innerHeight ? draft[0] : null; tab = 'all'; deck(); $('all').scrollTop = 0; }
     if (S) draw(); if (matchMedia('(hover:hover)').matches) { const i = $(id).querySelector('input'); if (i) i.focus(); }
@@ -137,7 +137,7 @@
   const AT = { menu: 'In the menu', room: 'In a room', battle: 'In battle' };
   function draw() {
     const r = S.room, g = S.party, my = S.me;
-    put('meBtn', me.name ? Art.badge(my.name ? my.crest : me.crest) + `<span>${esc(my.name || me.name)}</span>` : '');
+    put('meBtn', me.name ? Art.badge(my.name ? my.crest : me.crest) + `<span data-own>${esc(my.name || me.name)}</span>` : '');
     $('dot').className = 'dot' + (online ? '' : ' off'); put('onTxt', online ? S.online.length + '<em> online</em>' : 'Reconnecting');
     document.body.classList.toggle('inroom', !!r); show('home', !r); show('party', !r && !!me.name); show('room', !!r);
     scene.set(r ? 'room' : 'home', me.crest);
@@ -170,7 +170,7 @@
     put('field', r.slots.map((s, i) => (i === n / 2 && (MODES[r.mode].duel || MODES[r.mode].teams) ? '<div class="vs got">vs</div>' : '') + (s ? `<div class="slot"><canvas data-c="${s.crest}" data-on="${s.ready ? 1 : ''}" aria-hidden="true"></canvas>${host && s.id !== my.id ? `<button class="kick" data-kick="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">&times;</button>` : ''}<div class="plate${s.ready ? ' on' : ''}"><b>${esc(s.name)}</b> <span>${s.bot ? (l => host ? `<button type="button" class="lvb" data-botlv="${i}" data-to="${LK[(LK.indexOf(l) + 1) % LK.length]}" aria-label="${esc(s.name)}: ${LEVELS[l].name}, change">Bot: <b>${LEVELS[l].name}</b><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9 4-4 4 4M8 15l4 4 4-4"/></svg></button>` : 'Bot, ' + LEVELS[l].name)(s.level || 'normal') : s.live === false ? 'Reconnecting' : s.ready ? 'Ready' : s.id === r.host ? 'Host, not ready' : 'Not ready'}</span></div></div>`
       : `<div class="slot free"><div class="pad"><button class="btn" data-sheet="side">Invite</button>${host ? `<button class="btn" data-bot="${i}">Add bot</button>` : ''}${MODES[r.mode].teams && mine ? `<button class="btn" data-move="${i}">Move here</button>` : ''}</div><div class="plate"><b>Open spot</b></div></div>`)).join(''));
     const log = $('log'), end = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-    if (put('log', r.chat.map(c => c.who ? `<div><b>${esc(c.who)}</b> ${esc(c.text)}</div>` : `<div><i>${esc(c.text)}</i></div>`).join('')) && end) log.scrollTop = log.scrollHeight;
+    if (put('log', r.chat.map(c => c.who ? `<div data-own><b>${esc(c.who)}</b> ${esc(c.text)}</div>` : `<div><i>${esc(c.text)}</i></div>`).join('')) && end) log.scrollTop = log.scrollHeight;
     const gm = r.gm && r.gm.id === my.id, set = gm ? r.gm.ready : mine && mine.ready, all = r.slots.filter(Boolean); $('rdy').textContent = gm ? set ? all.every(s => s.ready) ? 'Stop the start' : 'Waiting for players' : 'Start match' : set ? 'Cancel ready' : 'Ready'; $('rdy').className = 'btn ' + (set ? '' : 'red');
     r.slots.forEach(s => { if (!s) return; if (s.ready && lastReady[s.id] === false) Art.toll({ flame: 294, moon: 330, sun: 392, sword: 440, crown: 494, eye: 587, god: 82 }[s.crest], .3, 2.2); lastReady[s.id] = s.ready; });
     show('count', r.phase === 'count'); $('count').textContent = r.left; if (r.phase === 'count' && r.left !== lastLeft) Art.toll(196, .35, 1.4); lastLeft = r.left;
@@ -198,7 +198,7 @@
     else if (d.kind) { cKind = d.kind; mem.set('kind', cKind); play(); $('pKind').querySelector(`[data-kind=${cKind}]`).focus(); }
     else if (d.mode) { if (sheet === 'mode') { send({ type: 'mode', mode: d.mode }); openSheet(null); } else { cPick[cKind] = d.mode; mem.set('mode_' + cKind, d.mode); play(); $('pMode').querySelector(`[data-mode=${d.mode}]`).focus(); } }
     else if ('opts' in d) { opts(!!d.opts); play(); $('play').querySelector('.box').scrollTop = 0; }
-    else if (d.start) { const mode = cPick[cKind]; openSheet(null); send(d.start === 'solo' ? { type: 'solo', mode, time: cTime, level: cLevel, map: cMap } : { type: 'create', name: $('rn').value.trim() || me.name + "'s room", mode, time: cTime, map: cMap, open: cOpen }); }
+    else if (d.start) { const mode = cPick[cKind]; openSheet(null); send(d.start === 'solo' ? { type: 'solo', mode, time: cTime, level: cLevel, map: cMap } : { type: 'create', name: $('rn').value.trim() || Lang.t(me.name + "'s room"), mode, time: cTime, map: cMap, open: cOpen }); }
     else if (d.open) { if (b.closest('#cOpen')) { cOpen = d.open === '1'; play(); } else send({ type: 'open', open: d.open === '1' }); }
     else if (d.join) send({ type: 'join', code: d.join });
     else if (d.invite) send({ type: 'invite', id: d.invite });
@@ -230,6 +230,10 @@
   form('grpForm', () => { if ($('gc').value.trim()) { send({ type: 'groupjoin', code: $('gc').value }); $('gc').value = ''; } });
   form('chatForm', () => { const t = $('msg').value.trim(); if (t) send({ type: 'chat', text: t }); $('msg').value = ''; });
   $('sideFind').addEventListener('input', () => S && draw());
+  /* Erik mode: asked once at the very first visit, later in the name window. Back to English loads the page anew */
+  const gate = n => { show('gate', !!n); show('gate1', n === 1); show('gate2', n === 2); }; let asked = !!mem.get('erik');
+  addEventListener('click', e => { const b = e.target.closest('[data-erik]'); if (!b) return; const w = b.dataset.erik; if (w === 'ask') { if (Lang.on) { mem.set('erik', '0'); location.reload(); return; } gate(2); } else if (w === 'back') gate(asked ? 0 : 1); else { mem.set('erik', w === 'yes' ? '1' : '0'); asked = true; gate(0); if (w === 'yes') { Lang.start(); if (sheet === 'name' && me.name) openSheet(null); $('erikB').textContent = 'Erik-Modus ausschalten (Englisch)'; Art.toll(294, .4, 2.5); } } });
+  if (!asked) { gate(1); War.paint($('gate'), Art.COL[me.crest]); }
   addEventListener('keydown', e => { if (e.key === 'Escape' && sheet && me.name) openSheet(null); });
 }
 window.mwReady = true; { const b = document.getElementById('boot'); if (b) b.remove(); }
