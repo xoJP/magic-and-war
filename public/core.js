@@ -31,14 +31,14 @@
     }
     code() {
       const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c;
-      do { c = Array.from({ length: 5 }, () => a[Math.random() * a.length | 0]).join(''); } while (this.rooms.has(c) || this.parties.has(c));
+      do { c = Array.from({ length: 5 }, () => a[globalThis.crypto && crypto.getRandomValues ? crypto.getRandomValues(new Uint8Array(1))[0] & 31 : Math.random() * 32 | 0]).join(''); } while (this.rooms.has(c) || this.parties.has(c));
       return c;
     }
-    connect(id) {
+    connect(id, net) {
       let p = this.players.get(id);
       if (p) { clearTimeout(p.bye); p.bye = null; p.live = true; p.sent = null; }
       else { p = { id, name: '', crest: 'flame', room: null, party: null, deck: War.STARTER, live: true, invites: [], bye: null, ack: 0, sent: null }; this.players.set(id, p); }
-      this.push(); return p;
+      p.net = net; this.push(); return p;
     }
     disconnect(id) {
       const p = this.players.get(id); if (!p) return;
@@ -58,15 +58,15 @@
       f.call(this, p, m); this.push();
     }
     /* a secret crest. It opens by tapping the crests in a secret order; the server alone knows it (GOD_CODE, never in this public code) and also checks it at every login */
-    isGod(key) {
-      if (!this.god || typeof key !== 'string' || !/^[0-5]{8}$/.test(key)) return false; const now = Date.now(); if (!this.guess || now - this.guess[0] > 60000) this.guess = [now, 0];
-      if (this.guess[1] >= 40) return false; const ok = this.god(key); if (!ok) this.guess[1]++; return ok;
+    isGod(key, net) {
+      if (!this.god || typeof key !== 'string' || !/^[0-5]{8}$/.test(key)) return false; const now = Date.now(); if (!this.guess || now - this.guess[0] > 3600000) this.guess = [now, 0, new Map()]; const own = this.guess[2].get(net) || 0; if (own >= 30) return false;
+      if (this.guess[1] >= 300) return false; const ok = this.god(key); if (!ok) { this.guess[1]++; this.guess[2].set(net, own + 1); } return ok;
     }
-    do_god(p, m) { if (p.god || !this.isGod(m.key)) return; p.god = true; p.crest = 'god'; this.send(p.id, { type: 'god', key: m.key }); }
+    do_god(p, m) { if (p.god || !this.isGod(m.key, p.net)) return; p.god = true; p.crest = 'god'; this.send(p.id, { type: 'god', key: m.key }); }
     do_profile(p, m) {
       const name = clean(m.name, 16);
       if (name.length < 2) return this.fail(p, 'Your name needs at least 2 characters.');
-      p.name = name; if (m.god && !p.god && this.isGod(m.god)) p.god = true; if (CRESTS.includes(m.crest) || m.crest === 'god' && p.god) p.crest = m.crest; if (War.okDeck(m.deck)) p.want = m.deck.slice();
+      p.name = name; if (m.god && !p.god && this.isGod(m.god, p.net)) p.god = true; if (CRESTS.includes(m.crest) || m.crest === 'god' && p.god) p.crest = m.crest; if (War.okDeck(m.deck)) p.want = m.deck.slice();
       if (!p.uid || m.save) this.load(p, m.save); this.dress(p);
     }
     /* ---- the card collection (rules in loot.js) ---- */
@@ -79,10 +79,10 @@
     /* tells the browser its collection; also every other tab or device that uses the same one */
     keep(p, extra) { const s = this.save(p); if (!s) return; const m = { type: 'save', ...this.seal(JSON.stringify(s)) }; for (const q of this.players.values()) if (q.uid === p.uid && q.live) this.send(q.id, q === p && extra ? { ...m, ...extra } : m); }
     dress(p) { const s = this.save(p), d = p.want || p.deck; p.deck = War.okDeck(d) && d.every(k => Loot.own(s, k)) ? d : War.STARTER; }
-    do_unpack(p, m) { const s = this.save(p), got = s && Loot.open(s, String(m.pack)); if (got) this.keep(p, { opened: String(m.pack), got }); }
+    do_unpack(p, m) { const s = this.save(p), id = String(m.pack), got = s && Loot.open(s, id, this.dice ? this.dice(s.u, s.o || 0, id) : Math.random); if (got) this.keep(p, { opened: String(m.pack), got }); }
     do_joker(p, m) { const s = this.save(p); if (!s) return; if (!m.gold) return; const r = Loot.joker(s, String(m.k)); if (typeof r === 'string') return this.fail(p, r); this.keep(p, { made: r }); }
     do_buy(p, m) { const s = this.save(p); if (!s) return; const e = Loot.buy(s, String(m.pack)); if (e) return this.fail(p, e); this.keep(p, { bought: String(m.pack) }); }
-    do_skin(p, m) { const s = this.save(p); if (!s || !Loot.plat(s, m.k)) return; s.x = s.x.filter(k => k !== m.k); if (!m.on) s.x.push(m.k); s.n++; this.keep(p); }
+    do_skin(p, m) { const s = this.save(p); if (!s || !Loot.ALL.includes(m.k) || !Loot.plat(s, m.k)) return; s.x = s.x.filter(k => k !== m.k); if (!m.on) s.x.push(m.k); s.n++; this.keep(p); }
     do_tutorial(p) { const s = this.save(p); if (!s || s.t) return; s.t = 1; Loot.give(s, ['bell']); this.keep(p, { reward: { title: 'Tutorial done', packs: ['bell'] } }); }
     do_restore(p, m) { const s = this.read(m.save); if (!s) return this.fail(p, 'This backup code is not valid.'); if (p.room) return this.fail(p, 'Leave your room first.'); this.load(p, m.save); this.dress(p); this.note(p, 'Your collection is back.'); }
     /* packs after a battle. only: one player who leaves a survival that still goes on */
@@ -109,7 +109,7 @@
       return true;
     }
     do_create(p, m) {
-      if (!this.mayMove(p)) return;
+      if (!this.mayMove(p)) return; if (this.roomsPer && p.net && !p.room && [...this.rooms.values()].filter(r => (this.players.get(r.host) || {}).net === p.net).length >= this.roomsPer) return this.fail(p, 'Too many rooms from your connection. Try again later.');
       const mode = Object.hasOwn(MODES, m.mode) && (!MODES[m.mode].alone || m.alone) ? m.mode : 'duel', crew = this.group(p);
       if (crew.length > MODES[mode].size + (MODES[mode].gm ? 1 : 0)) return this.fail(p, `Your group has ${crew.length} players. ${MODES[mode].name} only fits ${MODES[mode].size}.`);
       const r = { code: this.code(), name: clean(m.name, 24) || p.name + "'s room", mode, time: timeOf(m.time), map: mapOf(m.map), open: m.open !== false, host: p.id, gm: null, gmReady: false, phase: 'waiting', slots: Array(MODES[mode].size).fill(null), chat: [], at: ++this.n, timer: null, left: 0 };

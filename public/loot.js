@@ -25,10 +25,10 @@
     arcane: { name: 'Arcane Pack', n: 4, cost: 110, w: [34, 38, 21, 7], only: k => CARDS[k].kind === 'spell' || has(G.mage)(k), joker: .14, gold: .09, text: 'Only spells and wizards.' }
   }, THEMED = ['wax', 'beast', 'arcane'];
   const START = B.STARTER, uid = rnd => Array.from({ length: 16 }, () => (rnd() * 36 | 0).toString(36)).join('');
-  /* s.c: copies of every card, s.p: closed packs, s.g: golden jokers, s.m: coins, s.t: tutorial done, s.x: platinum cards shown in their normal look, s.w: wins, s.n: number of the last change */
+  /* s.c: copies of every card, s.p: closed packs, s.g: golden jokers, s.m: coins, s.t: tutorial done, s.x: platinum cards shown in their normal look, s.w: wins, s.o: packs opened, s.n: number of the last change */
   const fresh = (rnd = Math.random) => ({ v: 1, u: uid(rnd), n: 1, c: Object.fromEntries(START.map(k => [k, 1])), p: {}, m: 0, g: 0, t: 0, w: 0, x: [] });
   const num = (v, top) => Number.isSafeInteger(v) && v > 0 ? Math.min(v, top) : 0;
-  const mend = s => { if (!s || s.v !== 1 || typeof s.u !== 'string' || !/^[a-z0-9]{16}$/.test(s.u) || !num(s.n, 1e12)) return null; const o = { v: 1, u: s.u, n: s.n, c: {}, p: {}, m: Math.min(999999, num(s.m, 999999) + num(s.j, 9999) * 40) /* the old common jokers became coins */, g: num(s.g, 9999), t: s.t ? 1 : 0, w: num(s.w, 1e7), x: [] }; for (const k of ALL) { const n = num(s.c && s.c[k], 999); if (n || START.includes(k)) o.c[k] = n || 1; } for (const k in PACKS) { const n = num(s.p && s.p[k], 999); if (n) o.p[k] = n; } if (Array.isArray(s.x)) o.x = s.x.filter(k => OF[k] && ALL.includes(k)); return o; };
+  const mend = s => { if (!s || s.v !== 1 || typeof s.u !== 'string' || !/^[a-z0-9]{16}$/.test(s.u) || !num(s.n, 1e12)) return null; const o = { v: 1, u: s.u, n: s.n, c: {}, p: {}, m: Math.min(999999, num(s.m, 999999) + num(s.j, 9999) * 40) /* the old common jokers became coins */, g: num(s.g, 9999), t: s.t ? 1 : 0, w: num(s.w, 1e7), o: num(s.o, 1e7), x: [] }; for (const k of ALL) { const n = num(s.c && s.c[k], 999); if (n || START.includes(k)) o.c[k] = n || 1; } for (const k in PACKS) { const n = num(s.p && s.p[k], 999); if (n) o.p[k] = n; } if (Array.isArray(s.x)) o.x = s.x.filter(k => OF[k] && ALL.includes(k)); return o; };
   const own = (s, k) => !!(s && s.c[k]), step = (k, i) => RAR[OF[k]].steps[i], need = k => step(k, 3), level = (s, k) => { const n = s && s.c[k] || 0; return !n ? 0 : n >= step(k, 2) ? 3 : n >= step(k, 1) ? 2 : 1; }, levels = s => Object.fromEntries(ALL.map(k => [k, level(s, k)]).filter(l => l[1] > 1)), plat = (s, k) => !!s && (s.c[k] || 0) >= need(k), shine = s => ALL.filter(k => plat(s, k) && !s.x.includes(k));
   const count = s => ALL.filter(k => own(s, k)).length, closed = s => Object.values(s.p).reduce((a, b) => a + b, 0);
   const pick = (l, rnd) => l[rnd() * l.length | 0];
@@ -36,7 +36,7 @@
   function add(s, k) { const was = s.c[k] || 0, back = RAR[OF[k]].back; if (was >= need(k)) { s.m = Math.min(999999, s.m + back); return { k, n: was, isNew: false, plat: false, coins: back }; } const n = s.c[k] = was + 1, r = { k, n, isNew: !was, plat: n === need(k) }; if (n === step(k, 1)) r.up = 2; if (n === step(k, 2)) r.up = 3; return r; }
   /* opens one pack: changes s and says what was inside. Cards that are missing or still on their way to platinum come first */
   function open(s, id, rnd = Math.random) {
-    const P = PACKS[id]; if (!P || !s.p[id]) return null; if (!--s.p[id]) delete s.p[id];
+    if (!Object.hasOwn(PACKS, id) || !Object.hasOwn(s.p, id)) return null; const P = PACKS[id]; s.o = (s.o || 0) + 1; if (!--s.p[id]) delete s.p[id];
     const pool = r => ALL.filter(k => OF[k] === r && (!P.only || P.only(k))), out = [], got = new Set();
     const draw = r => { let l = pool(r); for (let i = RK.indexOf(r); !l.length && i > 0;) l = pool(RK[--i]); if (!l.length) l = ALL.filter(k => !P.only || P.only(k)); const u = l.filter(k => !got.has(k)); if (u.length) l = u; const miss = l.filter(k => !own(s, k)), open = l.filter(k => !plat(s, k)); if (P.fresh) { if (miss.length) l = miss; } else if (miss.length && rnd() < .6) l = miss; else if (open.length) l = open; const k = pick(l, rnd); got.add(k); out.push(add(s, k)); };
     const roll = () => { let v = rnd() * P.w.reduce((a, b) => a + b, 0); for (let i = 0; i < 4; i++) if ((v -= P.w[i]) < 0) return i; return 0; };
@@ -48,7 +48,7 @@
   }
   /* a golden joker brings any card you miss; once you have them all it is one copy of a card you choose */
   function joker(s, k) { if (!ALL.includes(k)) return 'No such card.'; if (!s.g) return 'You have no Golden Joker.'; if (own(s, k) && count(s) < ALL.length) return 'You already have this card. A Golden Joker brings you a new one.'; if (plat(s, k)) return 'This card is already platinum.'; s.g--; s.n++; return add(s, k); }
-  function buy(s, id) { const P = PACKS[id]; if (!P || !P.cost) return 'No such pack.'; if (s.m < P.cost) return 'Not enough coins. Win battles to earn some.'; if ((s.p[id] || 0) >= 999) return 'You cannot carry more of these.'; s.m -= P.cost; s.p[id] = (s.p[id] || 0) + 1; s.n++; return null; }
+  function buy(s, id) { const P = Object.hasOwn(PACKS, id) && PACKS[id]; if (!P || !P.cost) return 'No such pack.'; if (s.m < P.cost) return 'Not enough coins. Win battles to earn some.'; if ((s.p[id] || 0) >= 999) return 'You cannot carry more of these.'; s.m -= P.cost; s.p[id] = (s.p[id] || 0) + 1; s.n++; return null; }
   /* coins for a win: a normal player beats Easy nearly always, Normal every second time, Hard about one time in five and Master hardly ever, so every level is worth about the same time.
      The grade changes it a little, more opponents at once bring more. A battle that was fought to the end but lost still gives a fifth */
   const PAY = { easy: 10, normal: 20, hard: 40, master: 75, human: 40 }, TIMES = { C: .75, B: 1, A: 1.25, S: 1.5 }, coins = (grade, foe, foes = 1) => Math.round(PAY[foe] * TIMES[grade] * [1, 1, 1.3, 1.6][Math.min(3, foes)]), solace = foe => Math.round(PAY[foe] / 5), siegeCoins = r => r < 5 ? 0 : Math.round(Math.min(r, 80) * 1.3), earn = (s, n) => { s.m = Math.min(999999, s.m + n); s.n++; };
