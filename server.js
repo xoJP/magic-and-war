@@ -5,7 +5,7 @@ const PUB = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp' };
 const FILES = new Map(fs.readdirSync(PUB, { recursive: true }).map(f => f.split(path.sep).join('/')).filter(f => f !== 'preview.js' && fs.statSync(path.join(PUB, f)).isFile()).map(f => {
   let b = fs.readFileSync(path.join(PUB, f));
-  if (f === 'index.html') b = Buffer.from(b.toString().replace('<script src="preview.js"></script>', ''));
+  if (f === 'index.html') b = Buffer.from(b.toString().replace('<script src="preview.js"></script>', '').replace(/<meta name="claude:[^>]*>\n?/, ''));
   return ['/' + f, { b, z: f.endsWith('.webp') ? null : zlib.gzipSync(b, { level: 9 }), tag: '"' + crypto.createHash('sha1').update(b).digest('hex').slice(0, 16) + '"' }];
 }));
 // every version of the game has its own number. The page knows its number; after an update an open page is outdated and loads itself again
