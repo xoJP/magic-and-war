@@ -16,6 +16,8 @@ const rate = new Map();    // public id -> [window start, count]
 const hub = new Hub((id, m) => { const s = lines.get(id); if (s) s.write('data: ' + JSON.stringify(m) + '\n\n'); });
 // the order of taps that opens the secret crest: eight digits from 0 to 5, one per crest. Without it nobody can get it
 const GOD = process.env.GOD_CODE || ''; if (/^[0-5]{8}$/.test(GOD)) hub.god = k => crypto.timingSafeEqual(Buffer.from(k), Buffer.from(GOD));
+// card collections: the server has no memory of its own, so every browser keeps its collection, signed with SAVE_KEY. A changed one is not accepted
+const SAVE = process.env.SAVE_KEY || ''; if (SAVE.length >= 32) { const sign = d => crypto.createHmac('sha256', SAVE).update(d).digest('base64url'); hub.seal = d => ({ d, s: sign(d) }); hub.unseal = m => { if (!m || typeof m.d !== 'string' || typeof m.s !== 'string' || m.d.length > 4000) return null; const a = Buffer.from(sign(m.d)), b = Buffer.from(m.s); return a.length === b.length && crypto.timingSafeEqual(a, b) ? m.d : null; }; } else console.log('SAVE_KEY is missing: collections are not protected');
 // the browser keeps a secret key; other players only ever see this id made from it
 const idOf = key => /^[a-z0-9]{24,64}$/.test(key || '') ? crypto.createHash('sha256').update(key).digest('hex').slice(0, 12) : null;
 
@@ -36,7 +38,7 @@ http.createServer((q, a) => {
     const now = Date.now(); let r = rate.get(id); if (!r || now - r[0] > 5000) rate.set(id, r = [now, 0]);
     if (++r[1] > 40) { a.writeHead(429); return a.end(); }
     let body = '', big = false;
-    q.on('data', d => { body += d; if (body.length > 2000) { big = true; q.destroy(); } });
+    q.on('data', d => { body += d; if (body.length > 6000) { big = true; q.destroy(); } });
     q.on('end', () => {
       if (big) return;
       try { hub.handle(id, JSON.parse(body)); a.writeHead(204); } catch (e) { console.error(e); a.writeHead(400); }

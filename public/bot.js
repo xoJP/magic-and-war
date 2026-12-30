@@ -29,7 +29,11 @@
   const STRENGTH = { graves: 85, ritual: 71, pack: 67, sky: 64, beasts: 60, army: 56, nest: 53, siege: 44, wax: 40, wizards: 39, spells: 36, fortress: 19, towers: 15 };
   /* Easy and Normal take any idea. Hard leaves out the four weakest. Master only plays the strongest ones, the better the idea the more often */
   const TIERS = { hard: n => STRENGTH[n] >= 40, master: n => STRENGTH[n] >= 56 };
-  function deck(rnd = Math.random, not = [], mate = null, level = '') {
+  function deck(rnd = Math.random, not = [], mate = null, level = '', pool = null) {
+    /* pool: the only cards this computer player may use. It takes the idea it has most cards for and fills up with whatever else there is */
+    if (pool) { const L = Object.keys(CARDS).filter(k => pool.has(k) && !CARDS[k].token), rate = n => IDEAS[n].core.filter(k => pool.has(k)).length * 2 + new Set(IDEAS[n].more.filter(k => pool.has(k))).size * .5 + rnd() * 2.5 - (not.includes(n) ? 2 : 0), name = Object.keys(IDEAS).map(n => [n, rate(n)]).sort((a, b) => b[1] - a[1])[0][0], I = IDEAS[name]; let d;
+      for (let i = 0; i < 80; i++) { d = I.core.filter(k => pool.has(k)); if (!d.includes('digger') && pool.has('digger')) d.unshift('digger'); for (const src of [I.more, L]) { const rest = [...new Set(src)].filter(k => pool.has(k) && !d.includes(k)); while (d.length < 8 && rest.length) d.push(rest.splice(rnd() * rest.length | 0, 1)[0]); } if (fine(d)) break; }
+      d.idea = name; return d; }
     let names = Object.keys(IDEAS).filter(n => !not.includes(n)); if (!names.length) names = Object.keys(IDEAS);
     if (TIERS[level]) { const top = names.filter(TIERS[level]); if (top.length) names = top; if (level === 'master') names = names.flatMap(n => Array(Math.round((STRENGTH[n] - 45) / 8)).fill(n)); }
     if (mate && PARTNERS[mate]) { const fit = names.filter(n => PARTNERS[mate].slice(0, 4).includes(n)); if (fit.length) names = fit; } const name = names[rnd() * names.length | 0], I = IDEAS[name]; let d;

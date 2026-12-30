@@ -218,7 +218,7 @@
   function hurt(b, t, d, by, c) {
     t.hp -= d; ev(b, 'hit', { id: t.id, d, x: c ? c[0] : t.x, y: c ? c[1] : t.y });
     if (t.hp > 0) return false;
-    b.units.splice(b.units.indexOf(t), 1); ev(b, 'die', { id: t.id, x: t.x, y: t.y });
+    b.units.splice(b.units.indexOf(t), 1); ev(b, 'die', { id: t.id, x: t.x, y: t.y }); { const p = b.players[t.o]; if (p && t.k !== 'bell' && t.k !== 'wall') p.fell = (p.fell || 0) + 1; }
     if (t.k === 'waxking') tune(b);
     if (!isB(t) && t.k !== 'skeleton' && !at(b, t.x, t.y)) { const n = b.units.filter(u => u.k === 'necro' && Math.max(Math.abs(u.x - t.x), Math.abs(u.y - t.y)) <= 3).sort((p, q) => dist(p, t) - dist(q, t))[0]; if (n && t.k !== 'colossus') spawn(b, n.o, 'skeleton', t.x, t.y); }
     if (t.k === 'colossus') spawn(b, t.o, 'waxsoldier', t.x, t.y);

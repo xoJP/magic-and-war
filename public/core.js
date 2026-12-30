@@ -1,17 +1,18 @@
 /* Magic and War: lobby rules. Runs on the server (online) and in the browser (preview). */
 (function (root) {
-  const War = typeof module !== 'undefined' && module.exports ? require('./battle.js') : root.MWB, Bot = typeof module !== 'undefined' && module.exports ? require('./bot.js') : root.MWBot;
+  const War = typeof module !== 'undefined' && module.exports ? require('./battle.js') : root.MWB, Bot = typeof module !== 'undefined' && module.exports ? require('./bot.js') : root.MWBot, Loot = typeof module !== 'undefined' && module.exports ? require('./loot.js') : root.MWL;
   const MODES = {
-    duel: { name: 'Duel', duel: true, size: 2, min: 2, teams: false, text: 'One against one' },
+    duel: { name: '1 vs 1', duel: true, size: 2, min: 2, teams: false, text: 'One against one' },
     ffa: { name: 'Free for all', size: 4, min: 2, teams: false, text: 'Up to four, last bell standing' },
-    three: { name: 'One vs one vs one', size: 3, min: 3, teams: false, text: 'Three players, last bell standing' },
-    teams: { name: 'Two against two', size: 4, min: 4, teams: true, text: 'Two teams, one bell each. You share your essence income' },
+    three: { name: '1 vs 1 vs 1', size: 3, min: 3, teams: false, text: 'Three players, last bell standing' },
+    teams: { name: '2 vs 2', size: 4, min: 4, teams: true, text: 'Two teams, one bell each. You share your essence income' },
     siege: { name: 'Survival', size: 1, min: 1, teams: false, alone: true, siege: true, text: 'You against the Dark Castle. Hold out as long as you can' },
     siege2: { name: 'Survival duo', size: 2, min: 2, teams: false, siege: true, text: 'Two defend one bell against the Dark Castle. Every field one of you holds gives essence to all of you' },
     siege3: { name: 'Survival trio', size: 3, min: 3, teams: false, siege: true, text: 'Three defend one bell against the Dark Castle. Every field one of you holds gives essence to all of you' },
-    master1: { name: 'Game Master 1v1', size: 2, min: 2, teams: false, gm: true, duel: true, text: 'A duel of two others. You host, watch and see both decks' },
-    master3: { name: 'Game Master 1v1v1', size: 3, min: 3, teams: false, gm: true, tri: true, text: 'Three others fight. You host, watch and see every deck' },
-    master: { name: 'Game Master', size: 4, min: 2, teams: false, gm: true, text: 'Free for all for up to four. You host, watch and see every deck' }
+    master1: { name: 'Game Master 1 vs 1', size: 2, min: 2, teams: false, gm: true, duel: true, text: 'A duel of two others. You host, watch and see both decks' },
+    master3: { name: 'Game Master 1 vs 1 vs 1', size: 3, min: 3, teams: false, gm: true, tri: true, text: 'Three others fight. You host, watch and see every deck' },
+    master2: { name: 'Game Master 2 vs 2', size: 4, min: 4, teams: true, gm: true, text: 'Two teams of two fight. You host, watch and see every deck' },
+    master: { name: 'Game Master free for all', size: 4, min: 2, teams: false, gm: true, text: 'Free for all for up to four. You host, watch and see every deck' }
   };
   /* prize: seconds for whoever breaks a bell while the battle goes on; with a fixed time per turn they count for the running turn. */
   /* thinking time. min: minutes each player has for the whole battle, like a chess clock; 0: a fixed time per turn instead */
@@ -24,6 +25,9 @@
     constructor(send, opt = {}) {
       this.send = send; this.count = opt.count || 5; this.grace = opt.grace == null ? 20000 : opt.grace; this.pace = opt.pace || 1300; this.minute = opt.minute || 60000;
       this.players = new Map(); this.rooms = new Map(); this.parties = new Map(); this.n = 0; this.queued = false;
+      /* the newest state of every collection seen since the start, by its own id: an older copy (another tab, another device, an old backup) never wins against it.
+         seal and unseal sign what goes to the browser and check what comes back; the server sets them, the preview has nothing to protect */
+      this.vault = new Map(); this.seal = s => ({ d: s, s: '' }); this.unseal = m => m && typeof m.d === 'string' ? m.d : null;
     }
     code() {
       const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c;
@@ -62,7 +66,35 @@
     do_profile(p, m) {
       const name = clean(m.name, 16);
       if (name.length < 2) return this.fail(p, 'Your name needs at least 2 characters.');
-      p.name = name; if (m.god && !p.god && this.isGod(m.god)) p.god = true; if (CRESTS.includes(m.crest) || m.crest === 'god' && p.god) p.crest = m.crest; if (War.okDeck(m.deck)) p.deck = m.deck.slice();
+      p.name = name; if (m.god && !p.god && this.isGod(m.god)) p.god = true; if (CRESTS.includes(m.crest) || m.crest === 'god' && p.god) p.crest = m.crest; if (War.okDeck(m.deck)) p.want = m.deck.slice();
+      if (!p.uid || m.save) this.load(p, m.save); this.dress(p);
+    }
+    /* ---- the card collection (rules in loot.js) ---- */
+    save(p) { return this.vault.get(p.uid); }
+    read(m) { try { const d = this.unseal(m); return d ? Loot.mend(JSON.parse(d)) : null; } catch (e) { return null; } }
+    load(p, m) {
+      const s = this.read(m), old = p.uid && this.save(p); if (!s && old) return this.keep(p); const v = s || Loot.fresh(), known = this.vault.get(v.u);
+      if (!known || known.n < v.n) this.vault.set(v.u, v); p.uid = v.u; if (this.vault.size > 20000) { const used = new Set([...this.players.values()].map(q => q.uid)); for (const k of this.vault.keys()) { if (this.vault.size <= 15000) break; if (!used.has(k)) this.vault.delete(k); } } this.keep(p);
+    }
+    /* tells the browser its collection; also every other tab or device that uses the same one */
+    keep(p, extra) { const s = this.save(p); if (!s) return; const m = { type: 'save', ...this.seal(JSON.stringify(s)) }; for (const q of this.players.values()) if (q.uid === p.uid && q.live) this.send(q.id, q === p && extra ? { ...m, ...extra } : m); }
+    dress(p) { const s = this.save(p), d = p.want || p.deck; p.deck = War.okDeck(d) && d.every(k => Loot.own(s, k)) ? d : War.STARTER; }
+    do_unpack(p, m) { const s = this.save(p), got = s && Loot.open(s, String(m.pack)); if (got) this.keep(p, { opened: String(m.pack), got }); }
+    do_joker(p, m) { const s = this.save(p); if (!s) return; const r = Loot.joker(s, String(m.k), !!m.gold); if (typeof r === 'string') return this.fail(p, r); this.keep(p, { made: r, gold: !!m.gold }); }
+    do_skin(p, m) { const s = this.save(p); if (!s || !Loot.plat(s, m.k)) return; s.x = s.x.filter(k => k !== m.k); if (!m.on) s.x.push(m.k); s.n++; this.keep(p); }
+    do_tutorial(p) { const s = this.save(p); if (!s || s.t) return; s.t = 1; Loot.give(s, ['bell']); this.keep(p, { reward: { title: 'Tutorial done', packs: ['bell'] } }); }
+    do_restore(p, m) { const s = this.read(m.save); if (!s) return this.fail(p, 'This backup code is not valid.'); if (p.room) return this.fail(p, 'Leave your room first.'); this.load(p, m.save); this.dress(p); this.note(p, 'Your collection is back.'); }
+    /* packs after a battle. only: one player who leaves a survival that still goes on */
+    pay(r, only) {
+      const b = r.war; if (!b || b.winner == null && !only) return; const paid = r.paid || (r.paid = new Set()), siege = MODES[r.mode].siege;
+      r.seats.forEach((s, i) => {
+        if (s.bot || !s.id || paid.has(s.id) || only && s.id !== only) return; paid.add(s.id); const p = this.players.get(s.id), v = p && this.save(p); if (!v) return;
+        if (siege) { const n = b.winner === 0 ? 99 : b.round - 1, packs = Loot.siege(n); if (packs.length) { Loot.give(v, packs); this.keep(p, { reward: { grade: Loot.siegeGrade(n), title: `${b.round - 1} rounds`, packs } }); } return; }
+        if (b.winner !== War.side(b, i)) return; const mates = r.seats.map((q, j) => j).filter(j => !War.foes(b, i, j)), foes = r.seats.map((q, j) => j).filter(j => War.foes(b, i, j) && !b.players[j].empty), rank = ['easy', 'normal', 'hard', 'master', 'human'], fell = l => l.reduce((a, j) => a + (b.players[j].fell || 0), 0), foe = foes.map(j => r.seats[j].bot && !r.seats[j].was ? r.seats[j].level || r.level || 'normal' : 'human').sort((x, y) => rank.indexOf(y) - rank.indexOf(x))[0] || 'easy';
+        if (foes.some(j => (this.players.get(r.seats[j].id) || {}).uid === p.uid)) return; // nobody earns packs against himself in a second window
+        v.w++; if (b.round < 5) { v.n++; return this.keep(p, { reward: { title: 'Victory', packs: [], why: 'Matches that end before round 5 give no packs.' } }); }
+        const bell = b.units.find(u => u.k === 'bell' && !War.foes(b, u.o, i)), m = Loot.rate({ bell: bell ? bell.hp / bell.max : 0, slain: fell(foes), fallen: fell(mates), round: b.round, foe }), packs = Loot.prize(m.grade, foe); Loot.give(v, packs); this.keep(p, { reward: { grade: m.grade, l: m.l, packs } });
+      });
     }
     /* rooms */
     group(p) {
@@ -88,9 +120,10 @@
     }
     /* battles */
     fight(r) {
-      clearInterval(r.timer); r.timer = null; r.phase = 'battle'; r.left = 0;
-      const used = [], ideas = [];
-      const siege = MODES[r.mode].siege, castle = l => [0, 1, 2].map(i => l[i] || null).concat({ name: 'Dark Castle', crest: 'eye', horde: true }); r.war = War.make(siege ? 'siege' : MODES[r.mode].duel ? 'duel' : r.mode === 'teams' ? 'team' : r.mode === 'three' || MODES[r.mode].tri ? 'tri' : 'quad', (siege ? castle : l => l)(r.slots.map((s, i) => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), ideas[i] = d.idea, d))(Bot.deck(Math.random, used, r.mode === 'teams' ? ideas[i ^ 1] : null, s.level || r.level || 'normal')) } : this.players.get(s.id))), Math.random, siege ? [0, 0, 0, 1] : r.mode === 'teams' ? [0, 0, 1, 1] : null);
+      clearInterval(r.timer); r.timer = null; r.phase = 'battle'; r.left = 0; r.paid = null;
+      const used = [], ideas = [], men = r.slots.filter(s => s && !s.bot).map(s => s.id).concat(r.gm || []).map(i => this.save(this.players.get(i))).filter(Boolean), pool = new Set(men.flatMap(s => Object.keys(s.c))); // computer players only use cards that somebody in the room has; Masters and Survival know no limits
+      const siege = MODES[r.mode].siege, castle = l => [0, 1, 2].map(i => l[i] || null).concat({ name: 'Dark Castle', crest: 'eye', horde: true }); r.war = War.make(siege ? 'siege' : MODES[r.mode].duel ? 'duel' : MODES[r.mode].teams ? 'team' : r.mode === 'three' || MODES[r.mode].tri ? 'tri' : 'quad', (siege ? castle : l => l)(r.slots.map((s, i) => !s ? null : s.bot ? { name: s.name, crest: s.crest, deck: (d => (used.push(d.idea), ideas[i] = d.idea, d))(Bot.deck(Math.random, used, MODES[r.mode].teams ? ideas[i ^ 1] : null, s.level || r.level || 'normal', siege || (s.level || r.level) === 'master' || !pool.size ? null : pool)) } : this.players.get(s.id))), Math.random, siege ? [0, 0, 0, 1] : MODES[r.mode].teams ? [0, 0, 1, 1] : null);
+      r.slots.forEach((s, i) => { const v = s && !s.bot && this.save(this.players.get(s.id)), l = v && Loot.shine(v); if (l && l.length) r.war.players[i].plat = l; });
       if (r.map !== 'random') r.war.theme = +r.map;
       r.seats = r.slots.map(s => s ? { id: s.id, bot: !!s.bot, level: s.level, picked: s.picked } : { id: '', bot: true }); while (siege && r.seats.length < 4) r.seats.push({ id: '', bot: true }); const ms = siege ? 0 : TIMES[r.time].min * this.minute; r.clocks = ms ? r.slots.map(() => ms) : null; r.war.clocked = !!ms; r.war.prize = TIMES[r.time].prize; r.run = null; r.mark = ''; r.evN = 0; r.free = 0; r.no = ++this.n; this.clock(r);
     }
@@ -98,7 +131,7 @@
       clearTimeout(r.tick); const b = r.war, now = Date.now(), was = r.run; if (!b) return;
       if (r.clocks && r.run) { const q = r.run, skipped = q.open != null && r.mark !== b.round + ':' + b.turn; /* who passes without doing anything pays from the moment the turn was his, down to the fraction of a second: nobody can pass for free forever */ r.clocks[q.seat] = Math.max(0, r.clocks[q.seat] - Math.max(0, now - (skipped ? Math.min(q.open, q.from) : q.from))); r.run = null; }
       let more = 0; for (const e of b.events) if (e.n > r.evN && e.t === 'prize') { const p = e.s * this.minute / 60; if (r.clocks) r.clocks[e.o] += p; else if (e.o === b.turn) more += p; }
-      if (b.winner != null) return; const seat = b.turn, mark = b.round + ':' + b.turn, fresh = r.mark !== mark;
+      if (b.winner != null) return this.pay(r); const seat = b.turn, mark = b.round + ':' + b.turn, fresh = r.mark !== mark;
       // r.free: when everything that happened so far has been seen. A player's clock starts once the turns of the others have been seen (at most 8 s) or with his first move, and then runs without a break,
       // also during his own moves; before, every move added its own pause and the clock of a fast player hardly ever ran. Bots do not pay for the pauses they make for the others to watch
       const T = b.events.filter(e => e.n > r.evN && e.t === 'turn').pop(), after = T ? War.span(b, T.n) : 0, banner = T ? War.SEEN.turn * War.RULES.pace : 0, quick = b.players[seat].horde && !fresh ? .65 : 1 /* the army of the castle is shown faster */, ms = War.span(b, r.evN) * quick, bot = r.seats[seat].bot; r.evN = b.n; if (was && !r.seats[was.seat].bot) r.free = now; /* who plays has seen what came before */ r.free = Math.min(now + 16000, Math.max(now, r.free || 0) + ms); r.mark = mark; const start = bot ? r.free : Math.min(r.free, now + 8000);
@@ -148,8 +181,8 @@
     }
     do_leave(p) { this.leaveRoom(p); }
     leaveRoom(p) {
-      const r = p.room && this.rooms.get(p.room); p.room = null; if (!r) return;
-      const i = r.slots.findIndex(s => s && s.id === p.id); if (i >= 0) r.slots[i] = null; if (r.gm === p.id) { r.gm = null; r.mode = MODES[r.mode].duel ? 'duel' : MODES[r.mode].tri ? 'three' : 'ffa'; } // without its game master it goes on as a free for all
+      const r = p.room && this.rooms.get(p.room); p.room = null; if (!r) return; if (r.war && r.war.winner == null && MODES[r.mode].siege) this.pay(r, p.id);
+      const i = r.slots.findIndex(s => s && s.id === p.id); if (i >= 0) r.slots[i] = null; if (r.gm === p.id) { r.gm = null; r.mode = MODES[r.mode].duel ? 'duel' : MODES[r.mode].tri ? 'three' : MODES[r.mode].teams ? 'teams' : 'ffa'; } // without its game master it goes on as a free for all
       const next = r.gm ? { id: r.gm } : r.slots.find(s => s && !s.bot);
       if (!next) { this.stop(r); this.rooms.delete(r.code); return; }
       this.say(r, null, p.name + ' left');
@@ -160,7 +193,7 @@
     hosted(p) { const r = this.mine(p); return r && r.host === p.id && r.phase !== 'battle' ? r : null; }
     do_ready(p) {
       const r = this.mine(p); if (!r || r.phase === 'battle') return;
-      if (r.gm === p.id) { r.gmReady = !r.gmReady; const n = r.slots.filter(Boolean); if (r.gmReady && n.length < MODES[r.mode].min) { r.gmReady = false; return this.fail(p, 'At least two players are needed.'); } return this.check(r); } const s = r.slots.find(s => s && s.id === p.id); if (!s) return; s.ready = !s.ready; this.check(r);
+      if (r.gm === p.id) { r.gmReady = !r.gmReady; const n = r.slots.filter(Boolean); if (r.gmReady && n.length < MODES[r.mode].min) { r.gmReady = false; return this.fail(p, `${['', '', 'Two', 'Three', 'Four'][MODES[r.mode].min]} players are needed. You can add bots.`); } return this.check(r); } const s = r.slots.find(s => s && s.id === p.id); if (!s) return; s.ready = !s.ready; this.check(r);
     }
     do_move(p, m) {
       const r = this.mine(p); if (!r || r.phase !== 'waiting') return;
@@ -276,6 +309,6 @@
       }, 15);
     }
   }
-  const api = { Hub, War, MODES, TIMES, LEVELS, THEMES, CRESTS, PARTY_MAX };
+  const api = { Hub, War, Loot, MODES, TIMES, LEVELS, THEMES, CRESTS, PARTY_MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MW = api;
 })(typeof self !== 'undefined' ? self : this);

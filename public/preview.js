@@ -18,5 +18,6 @@ window.MWPreview = got => {
   say(1, { type: 'create', name: 'Two against two, relaxed', mode: 'teams' }); say(2, { type: 'join', code: hub.players.get('ex1').room });
   say(3, { type: 'create', name: 'Everyone for themselves', mode: 'ffa' }); say(4, { type: 'join', code: hub.players.get('ex3').room });
   setTimeout(() => { hub.connect('you'); got({ type: 'hello' }); }, 0);
-  return m => hub.handle('you', m);
+  /* only in the test version: after the tutorial there is one pack of every kind and a few jokers, to try everything out at once */
+  return m => { const p = hub.players.get('you'), s = p && p.uid && hub.save(p), gift = m.type === 'tutorial' && s && !s.t; if (gift) { s.j += 3; s.g += 1; MWL.give(s, ['dragon', 'gold', 'bronze', 'iron', 'wax', 'beast', 'arcane']); } hub.handle('you', m); };
 };
