@@ -1,6 +1,6 @@
 /* Magic and War: screens. Talks to the server, or to the in-browser preview if preview.js is loaded. */
 {
-  const War = MWWar, { MODES, TIMES, LEVELS, THEMES, CRESTS, PARTY_MAX } = MW, $ = i => document.getElementById(i), PC = matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches, MK = Object.keys(MODES).filter(k => !MODES[k].alone && (PC || !MODES[k].gm)); // the game master's screen is made for a computer
+  const War = MWWar, { MODES, TIMES, LEVELS, THEMES, CRESTS, PARTY_MAX } = MW, $ = i => document.getElementById(i), PC = matchMedia('(min-width:900px) and (hover:hover) and (pointer:fine)').matches, MK = Object.keys(MODES).filter(k => !MODES[k].alone && (PC || !MODES[k].gm || MODES[k].duel)); // watching a duel works on every screen, watching four decks at once only on a computer
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const mem = { get(k) { try { return localStorage.getItem('mw_' + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('mw_' + k, v); } catch (e) { } } };
   const seen = {}, put = (id, h) => { if (seen[id] !== h) { seen[id] = h; $(id).innerHTML = h; return true; } return false; };
@@ -32,7 +32,7 @@
     };
     send = m => { const c = { ...m, seq: ++seq }; if (m.type === 'profile') out = [c, ...out.filter(o => o.type !== 'profile').map(o => ({ ...o, seq: ++seq }))]; else if (out.length < 40) out.push(c); pump(); return seq; };
     const lost = () => { if (online) { online = false; S && draw(); } show('net', true); };
-    const open = () => { if (es) es.close(); beat = Date.now(); const s = es = new EventSource('/events?k=' + key); s.onmessage = e => { if (s !== es) return; beat = Date.now(); const m = JSON.parse(e.data); if (m.type === 'beat') return; if (m.type === 'hello') { up = true; show('net', false); } got(m); pump(); }; s.onerror = () => { if (s !== es) return; up = false; lost(); if (s.readyState === 2) setTimeout(() => s === es && open(), 1500); }; }; open();
+    const open = () => { if (es) es.close(); beat = Date.now(); const s = es = new EventSource('/events?k=' + key + '&v=' + (window.MWV || '')); s.onmessage = e => { if (s !== es) return; beat = Date.now(); const m = JSON.parse(e.data); if (m.type === 'beat') return; if (m.type === 'hello' && m.v && m.v !== window.MWV) { /* the game was updated while this page was open: load the new version, at most once every ten seconds */ const n = +sessionStorage.getItem('mw_re') || 0; if (Date.now() - n > 10000) { sessionStorage.setItem('mw_re', Date.now()); location.reload(); } return; } if (m.type === 'hello') { up = true; show('net', false); } got(m); pump(); }; s.onerror = () => { if (s !== es) return; up = false; lost(); if (s.readyState === 2) setTimeout(() => s === es && open(), 1500); }; }; open();
     setInterval(() => { if (Date.now() - beat > 20000) { up = false; lost(); open(); } }, 2000);
     const wake = () => { if (!document.hidden && Date.now() - beat > 9000) { up = false; open(); } }; document.addEventListener('visibilitychange', wake); addEventListener('online', () => { up = false; open(); }); addEventListener('offline', () => { up = false; lost(); });
   }

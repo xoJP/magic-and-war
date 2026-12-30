@@ -8,6 +8,9 @@ const FILES = new Map(fs.readdirSync(PUB, { recursive: true }).map(f => f.split(
   if (f === 'index.html') b = Buffer.from(b.toString().replace('<script src="preview.js"></script>', ''));
   return ['/' + f, { b, z: f.endsWith('.webp') ? null : zlib.gzipSync(b, { level: 9 }), tag: '"' + crypto.createHash('sha1').update(b).digest('hex').slice(0, 16) + '"' }];
 }));
+// every version of the game has its own number. The page knows its number; after an update an open page is outdated and loads itself again
+const VERSION = crypto.createHash('sha1').update([...FILES].map(([f, x]) => f + x.tag).join()).digest('hex').slice(0, 12);
+{ const x = FILES.get('/index.html'); x.b = Buffer.from(x.b.toString().replace('<script src="battle.js">', `<script>window.MWV = '${VERSION}'</script>\n<script src="battle.js">`).replace(/<script src="([a-z]+\.js)">/g, `<script src="$1?${VERSION}">`)); x.z = zlib.gzipSync(x.b, { level: 9 }); x.tag = '"' + crypto.createHash('sha1').update(x.b).digest('hex').slice(0, 16) + '"'; }
 const lines = new Map();   // public id -> open stream
 const rate = new Map();    // public id -> [window start, count]
 const hub = new Hub((id, m) => { const s = lines.get(id); if (s) s.write('data: ' + JSON.stringify(m) + '\n\n'); });
@@ -24,7 +27,7 @@ http.createServer((q, a) => {
     if (!lines.has(id) && lines.size >= 500) { a.writeHead(503); return a.end(); }
     a.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
     const old = lines.get(id); lines.set(id, a); if (old) old.end();
-    q.socket.setNoDelay(true); a.write('retry: 1500\ndata: {"type":"hello"}\n\n'); hub.connect(id);
+    q.socket.setNoDelay(true); const v = u.searchParams.get('v'), hello = 'data: ' + JSON.stringify({ type: 'hello', v: VERSION }) + '\n\n'; a.write('retry: 1500\n' + (v == null ? 'data: {"type":"note","bad":true,"text":"The game was updated. Please reload the page."}\n\n' : hello)); if (v !== VERSION) { lines.delete(id); q.on('close', () => { if (!lines.has(id)) hub.disconnect(id); }); return; } hub.connect(id);
     q.on('close', () => { if (lines.get(id) === a) { lines.delete(id); rate.delete(id); hub.disconnect(id); } });
     return;
   }
