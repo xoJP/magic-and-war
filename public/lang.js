@@ -899,9 +899,10 @@ Bots = Bots
 
 Assassin = Assassine
 Nobody sees him until he attacks or is hurt. = Niemand sieht ihn, bis er angreift oder verletzt wird.
-Only enemies right next to him and everybody in the base he enters can see him. = Nur Gegner direkt neben ihm und der Besitzer der Basis, in der er steht, können ihn sehen.
+Out of hiding he deals # more damage. = Aus dem Versteck macht er # Schaden mehr.
+Enemies next to him and everybody in the base he enters can see him, and spells hit him anyway. = Gegner direkt neben ihm und der Besitzer der Basis, in der er steht, sehen ihn, und Zauber treffen ihn trotzdem.
 Troll = Troll
-Heals itself by # at the start of each of your turns. = Heilt sich am Anfang jedes deiner Züge um #.
+Heals itself by # in every essence round. = Heilt sich in jeder Essenzrunde um #.
 Phoenix = Phönix
 When it falls it leaves an egg with # life. = Fällt er, bleibt ein Ei mit # Leben zurück.
 If the egg survives two of your turns, the Phoenix rises again with # life, once. = Übersteht das Ei zwei deiner Züge, kommt der Phönix einmal mit # Leben zurück.

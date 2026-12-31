@@ -28,11 +28,11 @@
     minigolem: T('Mini Golem', 3, 50, 10, { siege: true }),
     dart: Z('Magic Dart', 2, { w: 1, h: 1, text: '10 damage to one field.' }),
     tornado: Z('Tornado', 2, { w: 7, h: 7, text: 'Pulls every enemy troop within 3 fields towards its middle.' }),
-    assassin: T('Assassin', 4, 15, 20, { move: 2, veil: true, text: 'Nobody sees him until he attacks or is hurt. Only enemies right next to him and everybody in the base he enters can see him.' }),
-    troll: T('Troll', 5, 45, 15, { regrow: 5, text: 'Heals itself by 5 at the start of each of your turns.' }),
+    assassin: T('Assassin', 4, 10, 10, { move: 2, veil: true, stab: 5, text: 'Nobody sees him until he attacks or is hurt. Out of hiding he deals 5 more damage. Enemies next to him and everybody in the base he enters can see him, and spells hit him anyway.' }),
+    troll: T('Troll', 5, 35, 15, { regrow: 10, text: 'Heals itself by 10 in every essence round.' }),
     phoenix: T('Phoenix', 7, 25, 20, { move: 2, fly: true, air: true, text: 'When it falls it leaves an egg with 10 life. If the egg survives two of your turns, the Phoenix rises again with 15 life, once.' }),
     ember: T('Phoenix Egg', 0, 10, 0, { move: 0, token: true, text: 'If it survives two turns of its owner, a Phoenix rises from it.' }),
-    swapper: T('Soul Swapper', 3, 10, 5, { move: 3, range: 2, air: true, swap: 3, text: 'Swaps places with any troop within 3 fields, yours or theirs. That counts as his attack.' }),
+    swapper: T('Soul Swapper', 3, 10, 5, { move: 3, swap: 6, text: 'Swaps places with any troop within 6 fields, yours or theirs. That counts as his attack.' }),
     portal: Z('Portal', 7, { w: 1, h: 1, text: 'Opens two linked portals with 15 life each. A troop next to one can step out next to the other, enemies too. If one breaks, both are gone. A team can only have one pair.' }),
     warp: B('Portal', 0, 15, 0, { token: true, text: 'A troop next to it can step out next to the other portal, enemies too. If one breaks, both are gone.' }),
     poison: Z('Poison Cloud', 5, { w: 2, h: 2, text: '5 damage every round to enemy troops in a 2x2 area. It stays until the second essence round.' }),
@@ -229,7 +229,7 @@
   const lore = c => [[5, 0], [10, 0], [5, 5], [10, 5], [15, 5]][Math.max(2, Math.min(6, c)) - 2], pack = (b, u) => u.k === 'alpha' ? Math.min(b.players[u.o].horde ? 10 : 20, 5 * b.units.filter(t => t !== u && t.o === u.o && card(t).beast).length) : 0;
   /* the ram only builds up against one building (prey); on another one it starts again. t: what it is about to hit, without t the building it is working on */
   const swing = (b, u, t) => u.hits && (t ? t.id === u.prey : b.units.some(v => v.id === u.prey)) ? Math.min(u.hits, 3) : 0;
-  const power = (b, u, t) => u.k === 'ram' ? CARDS.ram.ramp[swing(b, u, t)] + u.dmg - 15 : u.k === 'waxarmy' ? count(b, u) * (u.kb ? 6 : 5) + u.dmg - 25 : u.k === 'alpha' ? Math.min(30, u.dmg + pack(b, u)) : u.k === 'berserker' ? u.dmg + (u.hp * 2 <= u.max ? CARDS.berserker.rage : 0) : u.dmg + (u.kb && WAXDMG[u.k] || 0);
+  const power = (b, u, t) => u.k === 'ram' ? CARDS.ram.ramp[swing(b, u, t)] + u.dmg - 15 : u.k === 'waxarmy' ? count(b, u) * (u.kb ? 6 : 5) + u.dmg - 25 : u.k === 'alpha' ? Math.min(30, u.dmg + pack(b, u)) : u.k === 'berserker' ? u.dmg + (u.hp * 2 <= u.max ? CARDS.berserker.rage : 0) : u.dmg + (u.kb && WAXDMG[u.k] || 0) + (u.veil && card(u).stab || 0);
   const reach = (b, u) => u.range;
   const speed = (b, u) => { const c = card(u); return u.glue || (c.slow || u.slow) && u.rest === b.round ? 0 : u.move || c.move || 0; };
 
@@ -405,12 +405,12 @@
       if (foes(b, t.o, seat) && !isB(t) && hurt(b, t, power(b, u), u)) return null; const g = m.way === 'pull' ? t : u, c = h[1], f = [g.x, g.y]; g.x = c.x; g.y = c.y; ev(b, 'move', { id: g.id, path: [f, [c.x, c.y]] }); if (g === t) guard(b, t); return null;
     }
     if (m.a === 'hit') {
-      const c = card(u), l = targets(b, u); if (hitsLeft(b, u) <= 0) return u.id in b.struck ? 'It attacked already this turn.' : done(b, u) >= FULL ? 'A troop has 2 actions per turn at most.' : 'Your 3 actions are used.'; if (c.boom ? !l.length : !l.includes(t)) return 'No target in reach.'; spent(b, b.struck, u, 1); unveil(b, u);
+      const c = card(u), l = targets(b, u); if (hitsLeft(b, u) <= 0) return u.id in b.struck ? 'It attacked already this turn.' : done(b, u) >= FULL ? 'A troop has 2 actions per turn at most.' : 'Your 3 actions are used.'; if (c.boom ? !l.length : !l.includes(t)) return 'No target in reach.'; spent(b, b.struck, u, 1); const stab = u.veil && c.stab || 0; /* out of hiding */ unveil(b, u);
       if (c.boom) { ev(b, 'boom', { id: u.id, x: u.x, y: u.y }); b.units.splice(b.units.indexOf(u), 1); l.forEach(v => hurt(b, v, c.boom + u.dmg, null)); return null; }
       if (isB(u)) { fire(b, u, [t].concat(c.all ? l.filter(v => v !== t && v.k !== 'rock') : [])); return null; }
       if (c.fire) { const F = line(b, u, t), e = F[F.length - 1][1], d = power(b, u); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: e[0], ty: e[1] }); F.forEach(([v, z]) => b.units.includes(v) && hurt(b, v, d, u, z)); return null; }
       const z = spot(u, t); ev(b, 'shot', { id: u.id, k: u.k, x: u.x, y: u.y, tx: z[0], ty: z[1], heal: !!c.heal }); if (c.heal) { if (c.mould && t.k === 'waxarmy') { const per = crowned(t), n = Math.min(5, count(b, t) + 2); t.max = Math.max(t.max, n * per); mend(b, t, 2 * per); } else mend(b, t, c.heal + (u.care || 0)); return null; }
-      const d = power(b, u, t); if (u.k === 'ram') { u.hits = swing(b, u, t) + 1; u.prey = t.id; } const dead = hurt(b, t, d, u, z); if (c.sweep) for (const v of l) if (v !== t && v.k !== 'rock' && b.winner == null && b.units.includes(v)) hurt(b, v, d, u, spot(u, v)); if (dead) return null; if (c.glue && !isB(t) && !card(t).noFreeze) { t.glue = 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y, glue: true }); } if (c.stun && !isB(t) && !card(t).noFreeze) { t.stun = true; delete t.shock; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
+      const d = power(b, u, t) + stab; if (u.k === 'ram') { u.hits = swing(b, u, t) + 1; u.prey = t.id; } const dead = hurt(b, t, d, u, z); if (c.sweep) for (const v of l) if (v !== t && v.k !== 'rock' && b.winner == null && b.units.includes(v)) hurt(b, v, d, u, spot(u, v)); if (dead) return null; if (c.glue && !isB(t) && !card(t).noFreeze) { t.glue = 1; ev(b, 'stun', { id: t.id, x: t.x, y: t.y, glue: true }); } if (c.stun && !isB(t) && !card(t).noFreeze) { t.stun = true; delete t.shock; ev(b, 'stun', { id: t.id, x: t.x, y: t.y }); } return null;
     }
     return 'Unknown move.';
   }
@@ -461,14 +461,13 @@
     b.units.forEach(u => { if (u.o === o) { delete u.glue; if (u.stun > 1) u.stun = 1; else { delete u.stun; delete u.shock; } } }); if (b.winner != null) return;
     let next = false; if (b.siege) { if (o === 3) { b.round++; next = true; b.turn = line[0]; delete H.did; } else { b.turn = 3; H.after = o; } } else { const i = b.order.indexOf(o), n = b.order.length; let k = 1; while (k < n && b.players[b.order[(i + k) % n]].out) k++; if (i + k >= n) { b.round++; next = true; } b.turn = b.order[(i + k) % n]; } b.acts = 0; b.moved = {}; b.struck = {}; delete b.twice; b.last = null; const s = b.turn, owed = Math.min(RULES.acts, b.players[s].debt || 0); if (owed) b.acts = owed; delete b.players[s].debt;
     if (b.round > RULES.rounds && !b.clocked && !b.siege) { const H = {}; b.units.forEach(u => { if (u.k === 'bell') H[side(b, u.o)] = (H[side(b, u.o)] || 0) + u.hp; }); const l = Object.entries(H).sort((p, q) => q[1] - p[1]); b.winner = l.length > 1 && l[0][1] === l[1][1] ? -1 : +l[0][0]; ev(b, 'win', { o: b.winner }); return; }
-    if (next && (b.round - 1) % RULES.every === 0) { for (const k of ['wards', 'clouds']) if (b[k]) b[k] = b[k].map(w => ({ ...w, left: w.left - 1 })).filter(w => w.left > 0); for (const u of b.units.filter(u => u.k === 'ice')) if (--u.melt < 1) { b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); } b.units.forEach(u => { delete u.auto; if (u.k === 'egg' && u.age < 7) { const d = brood(u.age + 1)[0] - brood(u.age)[0]; u.age++; u.hp += d; u.max += d; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l });
+    if (next && (b.round - 1) % RULES.every === 0) { for (const k of ['wards', 'clouds']) if (b[k]) b[k] = b[k].map(w => ({ ...w, left: w.left - 1 })).filter(w => w.left > 0); for (const u of b.units.filter(u => u.k === 'ice')) if (--u.melt < 1) { b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); } b.units.forEach(u => { const back = card(u).regrow; if (back && u.hp < u.max) { const v = Math.min(back, u.max - u.hp); u.hp += v; ev(b, 'heal', { id: u.id, d: v, x: u.x, y: u.y }); } delete u.auto; if (u.k === 'egg' && u.age < 7) { const d = brood(u.age + 1)[0] - brood(u.age)[0]; u.age++; u.hp += d; u.max += d; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l });
       for (const u of b.units.slice()) { if (u.k === 'digger' && fieldAt(b, u.x, u.y)) u.dug = (u.dug || 0) + 1; const w = card(u).wear; if (w) { u.max -= w; gun = u.o; try { hurt(b, u, w); } finally { gun = -1; } } } }
     if (b.players[s].horde) { const P = b.players[s]; const n = line.length || 1; P.essence = Math.min(60 * b.siege, P.essence + hordeIncome(b) / n); P.acts = n < 2 ? Math.min(12, 4 + Math.floor(b.round / 3)) : Math.min(10, 3 + Math.floor(b.round / 4)); if (P.did) { b.moved = P.did.moved; b.struck = P.did.struck; } }
     ev(b, 'turn', owed ? { o: s, owed } : { o: s }); if (b.round > 1) huts(b, s);
   }
   function huts(b, s) {
     for (const u of b.units.filter(u => u.o === s)) {
-      const back = card(u).regrow; if (back && !u.stun && u.hp < u.max) { const v = Math.min(back, u.max - u.hp); u.hp += v; ev(b, 'heal', { id: u.id, d: v, x: u.x, y: u.y }); }
       if (u.k === 'ember' && (u.age = (u.age || 0) + 1) >= 2) { const lv = levelOf(b, s, 'phoenix'), G = graded('phoenix', lv); Object.assign(u, { k: 'phoenix', hp: 15 + G.hp - CARDS.phoenix.hp, max: 15 + G.hp - CARDS.phoenix.hp, dmg: G.dmg, range: G.range, reborn: true }); if (lv > 1) u.lv = lv; delete u.age; ev(b, 'rise', { id: u.id, x: u.x, y: u.y }); }
       if (u.k === 'waxhut' && (u.brew = (u.brew || 0) + 1) % 2 === 0) { const d = DIR.map(([a, c]) => [u.x + a, u.y + c]).filter(c => MAPS[b.map].has.has(c.join()) && !at(b, c[0], c[1])).sort((p, q) => p[0] - q[0])[0]; if (d) spawn(b, s, 'waxsoldier', d[0], d[1]); }
     }
