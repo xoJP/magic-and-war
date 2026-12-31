@@ -885,6 +885,7 @@ Your opponent left too early for a reward. = Dein Gegner ist zu früh gegangen f
 This battle was too short for a reward. = Dieser Kampf war zu kurz für eine Belohnung.
 No pack this time. = Diesmal keine Packung.
 More damage and longer battles bring better ones. = Mehr Schaden und längere Kämpfe bringen bessere.
+You did too little damage for a reward. = Du hast zu wenig Schaden für eine Belohnung gemacht.
 Survive # rounds for the first pack. = Überlebe # Runden für die erste Packung.
 
 Spell Ward = Zauberbann

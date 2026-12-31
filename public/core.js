@@ -93,7 +93,7 @@
       r.seats.forEach((s, i) => {
         if (s.bot || !s.id || paid.has(s.id) || only && s.id !== only) return; paid.add(s.id); const p = this.players.get(s.id), v = p && this.save(p); if (!v) return;
         const P = b.players[i], did = k => P[k] || 0; if (P.gone && !siege) return; // who gives up gets nothing
-        if (siege) { const n = b.winner === 0 ? 99 : b.round - 1, idle = did('dealt') < 40, packs = idle ? [] : Loot.siege(n), coins = idle ? 0 : Loot.siegeCoins(n); Loot.give(v, packs); Loot.earn(v, coins); return this.keep(p, { reward: { grade: Loot.siegeGrade(n), title: `${b.round - 1} rounds`, packs, coins, ...(packs.length ? {} : { why: 'Survive 8 rounds for the first pack.' }) } }); }
+        if (siege) { const n = b.winner === 0 ? 99 : b.round - 1, idle = did('dealt') < 40, packs = idle ? [] : Loot.siege(n), coins = idle ? 0 : Loot.siegeCoins(n); Loot.give(v, packs); Loot.earn(v, coins); return this.keep(p, { reward: { grade: Loot.siegeGrade(n), title: `${b.round - 1} rounds`, packs, coins, ...(packs.length ? {} : { why: idle && n >= 8 ? 'You did too little damage for a reward.' : 'Survive 8 rounds for the first pack.' }) } }); }
         const won = b.winner === War.side(b, i), foes = r.seats.map((q, j) => j).filter(j => War.foes(b, i, j) && !b.players[j].empty), rank = ['easy', 'normal', 'hard', 'master', 'human'], of = j => this.players.get(r.seats[j].id) || {}, man = j => !r.seats[j].bot || r.seats[j].was;
         if (foes.some(j => of(j).uid === p.uid)) return; // nobody earns packs against himself in a second window
         /* a real player only counts as one who really fought and whom he does not meet again and again */
