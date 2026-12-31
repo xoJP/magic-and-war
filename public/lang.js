@@ -860,6 +860,41 @@ Gate # of # = Tor # von #
 
 Saved: {} = Gemerkt: {}
 
+Undo (#) = Rückgängig (#)
+Undo = Rückgängig
+Clear plan = Plan löschen
+Grey moves are blocked right now. = Graue Züge sind gerade blockiert.
+They are only played if the way is free again. = Sie laufen nur, wenn der Weg wieder frei ist.
+Walk there? = Dorthin laufen?
+It goes there by itself, a stretch every turn. = Sie läuft von selbst dorthin, jeden Zug ein Stück.
+# round, = # Runde,
+# rounds, = # Runden,
+Damage = Schaden
+Bell damage = Glockenschaden
+Bells broken = Glocken zerstört
+Beaten = Besiegt
+Lost = Verloren
+Healed = Geheilt
+Actions = Aktionen
+Fight = Zweikampf
+Bells = Glocken
+Length = Länge
+# bell broken: +# coins = # Glocke zerstört: +# Münzen
+# bells broken: +# coins = # Glocken zerstört: +# Münzen
+Your opponent left too early for a reward. = Dein Gegner ist zu früh gegangen für eine Belohnung.
+This battle was too short for a reward. = Dieser Kampf war zu kurz für eine Belohnung.
+No pack this time. = Diesmal keine Packung.
+More damage and longer battles bring better ones. = Mehr Schaden und längere Kämpfe bringen bessere.
+Survive # rounds for the first pack. = Überlebe # Runden für die erste Packung.
+
+Spell Ward = Zauberbann
+Protects a #x# area for # essence rounds. = Schützt #x# Felder für # Essenzrunden.
+Enemies cannot cast spells on these fields. = Gegner können dort nicht zaubern.
+A Spell Ward protects this field. = Ein Zauberbann schützt dieses Feld.
+Level #: +# essence round = Stufe #: +# Essenzrunde
+Every bell has # life. = Jede Glocke hat # Leben.
+Bots = Bots
+
 Bandit camp = Banditenlager
 Let’s go = Los geht’s
 I am ready = Ich bin bereit

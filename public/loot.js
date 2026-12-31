@@ -5,7 +5,7 @@
   const RAR = {
     common: { name: 'Common', steps: [1, 4, 10, 20], back: 4, c: '#9fb8b6', l: 'waxsoldier bat archer bandit shield wolf repair miner knight crossbow waxarcher digger dart minigolem' },
     rare: { name: 'Rare', steps: [1, 3, 8, 15], back: 8, c: '#4aa3ff', l: 'longbow powder waxgiant waxmage candlemaker quake tornado waxarmy bear mage catapult olddragon bowtower firetower heal berserker builder' },
-    epic: { name: 'Epic', steps: [1, 3, 6, 11], back: 20, c: '#c06bff', l: 'icemage harpoon tesla bolt waxdragon giant healer dragon ram waxhut inferno factory poacher banner samurai colossus necro' },
+    epic: { name: 'Epic', steps: [1, 3, 6, 11], back: 20, c: '#c06bff', l: 'icemage harpoon tesla bolt waxdragon giant healer dragon ram waxhut inferno ward factory poacher banner samurai colossus necro' },
     legendary: { name: 'Legendary', steps: [1, 2, 4, 7], back: 50, c: '#ffb52e', l: 'waxking mountain book egg alpha archmage black golem anchoron' }
   };
   /* steps: copies for level 1, 2, 3 and platinum. back: coins for a copy that is not needed any more */
@@ -16,13 +16,13 @@
   /* w: chances of the four rarities for every card. floor: at least one card of this rarity. joker, gold: chance that the pack also holds one */
   const PACKS = {
     bell: { name: 'Bell Pack', n: 5, w: [0, 60, 34, 6], floor: 'epic', fresh: true, text: 'Your welcome gift. Every card in it is new.' },
-    iron: { name: 'Wood Pack' /* called iron in older collections, so the key stays */, n: 3, cost: 40, w: [80, 17, 2.5, .5], gold: .015 },
-    bronze: { name: 'Bronze Pack', n: 4, cost: 75, w: [60, 31, 7.5, 1.5], floor: 'rare', gold: .04 },
-    gold: { name: 'Gold Pack', n: 5, cost: 190, w: [38, 41, 17.5, 3.5], floor: 'epic', gold: .1 },
-    dragon: { name: 'Dragon Pack', n: 6, cost: 450, w: [0, 54, 36, 10], floor: 'legendary', gold: .25 },
-    wax: { name: 'Wax Pack', n: 4, cost: 110, w: [48, 32, 15, 5], only: k => !!CARDS[k].wax || k === 'waxhut', joker: .14, gold: .09, text: 'Only cards of the Wax King.' },
-    beast: { name: 'Beast Pack', n: 4, cost: 110, w: [48, 32, 15, 5], only: k => has(G.beast)(k) || ['poacher', 'egg'].includes(k), joker: .14, gold: .09, text: 'Only beasts, dragons and their trainer.' },
-    arcane: { name: 'Arcane Pack', n: 4, cost: 110, w: [34, 38, 21, 7], only: k => CARDS[k].kind === 'spell' || has(G.mage)(k), joker: .14, gold: .09, text: 'Only spells and wizards.' }
+    iron: { name: 'Wood Pack' /* called iron in older collections, so the key stays */, n: 3, cost: 40, w: [84, 14.2, 1.5, .3] },
+    bronze: { name: 'Bronze Pack', n: 4, cost: 90, w: [65, 28.5, 5.5, 1], floor: 'rare', gold: .008 },
+    gold: { name: 'Gold Pack', n: 5, cost: 230, w: [43, 40, 14.4, 2.6], floor: 'epic', gold: .035 },
+    dragon: { name: 'Dragon Pack', n: 6, cost: 650, w: [0, 60, 33, 7], floor: 'legendary', gold: .1 },
+    wax: { name: 'Wax Pack', n: 4, cost: 130, w: [55, 31, 11.5, 2.5], only: k => !!CARDS[k].wax || k === 'waxhut', gold: .015, text: 'Only cards of the Wax King.' },
+    beast: { name: 'Beast Pack', n: 4, cost: 130, w: [55, 31, 11.5, 2.5], only: k => has(G.beast)(k) || ['poacher', 'egg'].includes(k), gold: .015, text: 'Only beasts, dragons and their trainer.' },
+    arcane: { name: 'Arcane Pack', n: 4, cost: 130, w: [43, 37, 16, 4], only: k => CARDS[k].kind === 'spell' || has(G.mage)(k), gold: .015, text: 'Only spells and wizards.' }
   }, THEMED = ['wax', 'beast', 'arcane'];
   const START = B.STARTER, uid = rnd => Array.from({ length: 16 }, () => (rnd() * 36 | 0).toString(36)).join('');
   /* s.c: copies of every card, s.p: closed packs, s.g: golden jokers, s.m: coins, s.t: tutorial done, s.x: platinum cards shown in their normal look, s.w: wins, s.o: packs opened, s.n: number of the last change */
@@ -38,7 +38,7 @@
   function open(s, id, rnd = Math.random) {
     if (!Object.hasOwn(PACKS, id) || !Object.hasOwn(s.p, id)) return null; const P = PACKS[id]; s.o = (s.o || 0) + 1; if (!--s.p[id]) delete s.p[id];
     const pool = r => ALL.filter(k => OF[k] === r && (!P.only || P.only(k))), out = [], got = new Set();
-    const draw = r => { let l = pool(r); for (let i = RK.indexOf(r); !l.length && i > 0;) l = pool(RK[--i]); if (!l.length) l = ALL.filter(k => !P.only || P.only(k)); const u = l.filter(k => !got.has(k)); if (u.length) l = u; const miss = l.filter(k => !own(s, k)), open = l.filter(k => !plat(s, k)); if (P.fresh) { if (miss.length) l = miss; } else if (miss.length && rnd() < .6) l = miss; else if (open.length) l = open; const k = pick(l, rnd); got.add(k); out.push(add(s, k)); };
+    const draw = r => { let l = pool(r); for (let i = RK.indexOf(r); !l.length && i > 0;) l = pool(RK[--i]); if (!l.length) l = ALL.filter(k => !P.only || P.only(k)); const u = l.filter(k => !got.has(k)); if (u.length) l = u; const miss = l.filter(k => !own(s, k)), open = l.filter(k => !plat(s, k)); if (P.fresh) { if (miss.length) l = miss; } else if (miss.length && rnd() < .5) l = miss; else if (open.length) l = open; const k = pick(l, rnd); got.add(k); out.push(add(s, k)); };
     const roll = () => { let v = rnd() * P.w.reduce((a, b) => a + b, 0); for (let i = 0; i < 4; i++) if ((v -= P.w[i]) < 0) return i; return 0; };
     const rs = Array.from({ length: P.n }, roll), f = RK.indexOf(P.floor); if (f > 0 && !rs.some(r => r >= f)) rs[rs.indexOf(Math.min(...rs))] = f; rs.sort((a, b) => a - b).forEach(r => draw(RK[r]));
     /* new cards come easily: as long as something is missing, every pack holds at least one new card */
@@ -49,26 +49,26 @@
   /* a golden joker brings any card you miss; once you have them all it is one copy of a card you choose */
   function joker(s, k) { if (!ALL.includes(k)) return 'No such card.'; if (!s.g) return 'You have no Golden Joker.'; if (own(s, k) && count(s) < ALL.length) return 'You already have this card. A Golden Joker brings you a new one.'; if (plat(s, k)) return 'This card is already platinum.'; s.g--; s.n++; return add(s, k); }
   function buy(s, id) { const P = Object.hasOwn(PACKS, id) && PACKS[id]; if (!P || !P.cost) return 'No such pack.'; if (s.m < P.cost) return 'Not enough coins. Win battles to earn some.'; if ((s.p[id] || 0) >= 999) return 'You cannot carry more of these.'; s.m -= P.cost; s.p[id] = (s.p[id] || 0) + 1; s.n++; return null; }
-  /* coins for a win: a normal player beats Easy nearly always, Normal every second time, Hard about one time in five and Master hardly ever, so every level is worth about the same time.
-     The grade changes it a little, more opponents at once bring more. A battle that was fought to the end but lost still gives a fifth */
-  const PAY = { easy: 10, normal: 20, hard: 40, master: 75, human: 40 }, TIMES = { C: .75, B: 1, A: 1.25, S: 1.5 }, coins = (grade, foe, foes = 1) => Math.round(PAY[foe] * TIMES[grade] * [1, 1, 1.3, 1.6][Math.min(3, foes)]), solace = foe => Math.round(PAY[foe] / 5), siegeCoins = r => r < 5 ? 0 : Math.round(Math.min(r, 80) * 1.3), earn = (s, n) => { s.m = Math.min(999999, s.m + n); s.n++; };
+  /* coins: by how good the battle was and how strong the opponent. A lost one pays two thirds of it, a broken bell pays extra */
+  const PAY = { easy: 10, normal: 20, hard: 35, master: 65, human: 35 }, TIMES = { D: .2, C: .5, B: 1, A: 1.4, S: 2 }, earn = (s, n) => { s.m = Math.min(999999, s.m + n); s.n++; }, siegeCoins = r => r < 5 ? 0 : Math.round(Math.min(r, 80));
+  const coins = (grade, foe, foes = 1, won = true) => Math.round(PAY[foe] * TIMES[grade] * [1, 1, 1.3, 1.6][Math.min(3, foes)] * (won ? 1 : .67)), bounty = (foe, n) => Math.round(PAY[foe] * .4 * n);
   const give = (s, l) => { for (const k of l) s.p[k] = Math.min(999, (s.p[k] || 0) + 1); s.n++; };
 
-  /* what a match is worth. m: { bell: 0..1 life left of the own bell, slain, fallen, round, foe: easy|normal|hard|master|human } */
-  const FOE = { easy: 4, normal: 12, hard: 20, master: 25, human: 25 }, FOEN = { easy: 'Easy bots', normal: 'Normal bots', hard: 'Hard bots', master: 'Master bots', human: 'Real opponents' };
+  /* how good a battle was, from what the player did in it. m: { won, dealt, taken, cured, bell: 0..1 life left of the own bell, rung: 0..1 damage done to an enemy bell, round, busy: actions per turn, foe: easy|normal|hard|master|human, left: the opponent quit, fake: no real fight }
+     Up to 100 points. Short battles can never be great ones, whatever happened in them */
+  const FOE = { easy: 2, normal: 8, hard: 12, master: 15, human: 15 }, FOEN = { easy: 'Easy bots', normal: 'Normal bots', hard: 'Hard bots', master: 'Master bots', human: 'Real opponents' }, GR = 'DCBAS', to1 = v => Math.max(0, Math.min(1, v)), least = (a, b) => GR.indexOf(a) < GR.indexOf(b) ? a : b;
   function rate(m) {
-    const l = [['Your bell', Math.round(35 * Math.max(0, Math.min(1, m.bell))), 35], ['Fighting', Math.round(25 * m.slain / Math.max(4, m.slain + m.fallen)), 25], ['Speed', Math.round(15 * Math.max(0, Math.min(1, (32 - m.round) / 22))), 15], [FOEN[m.foe], FOE[m.foe], 25]];
-    const sum = l.reduce((a, b) => a + b[1], 0); let grade = sum >= 80 ? 'S' : sum >= 62 ? 'A' : sum >= 44 ? 'B' : 'C'; if (m.foe === 'easy' && 'SA'.includes(grade)) grade = 'B'; if (m.foe === 'normal' && grade === 'S') grade = 'A'; return { grade, sum, l };
+    const l = [['Damage', 30 * to1((m.dealt + Math.min(m.cured / 2, m.dealt * .3)) / 300), 30], ['Fight', 20 * to1(m.dealt / Math.max(1, m.dealt + m.taken) * 1.5), 20], ['Bells', m.won ? 12 + 8 * to1(m.bell) : 16 * to1(m.rung), 20], ['Length', 15 * to1((m.round - 5) / 20) * to1(m.busy / 1.2), 15], [FOEN[m.foe], FOE[m.foe], 15]].map(([n, v, t]) => [n, Math.round(v), t]), sum = l.reduce((a, b) => a + b[1], 0);
+    let grade = sum >= 88 ? 'S' : sum >= 67 ? 'A' : sum >= 49 ? 'B' : sum >= 30 ? 'C' : 'D'; grade = least(grade, m.round < 6 ? 'D' : m.round < 10 ? 'C' : m.round < 15 ? 'B' : m.round < 24 ? 'A' : 'S'); grade = least(grade, m.foe === 'easy' ? 'B' : m.foe === 'normal' || !m.won ? 'A' : 'S'); if (m.left && m.rung < .5) grade = least(grade, 'B'); if (m.fake) grade = least(grade, 'C'); return { grade, sum, l };
   }
-  /* the harder the opponent, the more there is: Easy only ever gives one small pack, S is only possible from Hard on */
-  const MORE = { hard: ['iron'], master: ['bronze', 'iron'], human: ['bronze'] };
-  function prize(grade, foe, rnd = Math.random) {
-    if (foe === 'easy') return [grade !== 'C' && rnd() < .35 ? 'bronze' : 'iron'];
-    let l = grade === 'S' ? rnd() < .16 ? ['dragon', 'bronze'] : ['gold', 'bronze'] : grade === 'A' ? rnd() < .35 ? ['gold'] : ['bronze', 'iron'] : grade === 'B' ? rnd() < .25 ? ['iron', 'iron'] : ['bronze'] : ['iron'];
-    l = l.concat(MORE[foe] || []); if (rnd() < .3) { const i = l.findIndex(k => k === 'bronze' || k === 'iron'); if (i >= 0) l[i] = pick(THEMED, rnd); } return l;
+  /* the packs of a battle. A loser gets what one grade less is worth */
+  function prize(grade, foe, won = true, rnd = Math.random) {
+    const g = GR.indexOf(grade) - (won ? 0 : 1), v = rnd(); if (g < 1) return []; if (foe === 'easy') return v < [0, .2, .6][Math.min(2, g)] ? ['iron'] : [];
+    const l = g === 1 ? v < (won ? .35 : .5) ? ['iron'] : [] : g === 2 ? [v < (won ? .25 : .5) ? 'bronze' : 'iron'] : g === 3 ? [v < .2 ? 'gold' : 'bronze'] : v < .07 ? ['dragon'] : v < .65 ? ['gold'] : ['bronze', 'bronze'];
+    if (l[0] === 'bronze' && rnd() < .2) l[0] = pick(THEMED, rnd); return l;
   }
   /* survival has no end but defeat: here the rounds count */
-  const siege = r => r >= 60 ? ['dragon', 'gold', 'bronze'] : r >= 45 ? ['dragon', 'bronze'] : r >= 32 ? ['gold', 'bronze'] : r >= 22 ? ['gold'] : r >= 15 ? ['bronze', 'iron'] : r >= 10 ? ['bronze'] : r >= 5 ? ['iron'] : [], siegeGrade = r => r >= 45 ? 'S' : r >= 22 ? 'A' : r >= 10 ? 'B' : 'C';
-  const api = { RAR, RK, OF, ALL, PACKS, START, fresh, mend, own, need, plat, shine, count, closed, open, joker, give, buy, PAY, solace, coins, siegeCoins, earn, step, level, levels, rate, prize, siege, siegeGrade };
+  const siege = r => r >= 60 ? ['dragon', 'bronze'] : r >= 45 ? ['gold', 'gold'] : r >= 32 ? ['gold'] : r >= 22 ? ['bronze', 'iron'] : r >= 15 ? ['bronze'] : r >= 8 ? ['iron'] : [], siegeGrade = r => r >= 45 ? 'S' : r >= 32 ? 'A' : r >= 15 ? 'B' : r >= 8 ? 'C' : 'D';
+  const api = { RAR, RK, OF, ALL, PACKS, START, fresh, mend, own, need, plat, shine, count, closed, open, joker, give, buy, PAY, bounty, coins, siegeCoins, earn, step, level, levels, rate, prize, siege, siegeGrade };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

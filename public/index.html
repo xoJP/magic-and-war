@@ -270,7 +270,7 @@ body.fight #pv,body.fight #bar{display:none}
 </main>
 <div class="sheet" id="wmate" hidden role="dialog" aria-label="Your teammate"><div class="box"></div></div>
 <div class="sheet" id="wquit" hidden role="dialog" aria-labelledby="wquitT"><div class="box"><h2 id="wquitT">Quit the match?</h2><p id="wquitP"></p><button class="btn red full" data-q="leave">Quit match</button><button class="btn full" data-q="up" id="wquitU">Give up, stay in the room</button><button class="btn full" data-q="no">Keep playing</button></div></div>
-<div class="sheet" id="wend" hidden><div class="box"><h2 id="wendT"></h2><p id="wendP"></p><div id="wendR"></div><button class="btn red full" id="wendB">Back to the room</button><button class="btn full" id="wendM" style="margin-top:10px">Main menu</button></div></div>
+<div class="sheet" id="wend" hidden><div class="box"><h2 id="wendT"></h2><p id="wendP"></p><div id="wendR"></div><div id="wendS"></div><button class="btn red full" id="wendB">Back to the room</button><button class="btn full" id="wendM" style="margin-top:10px">Main menu</button></div></div>
 
 
 <style>
@@ -309,7 +309,7 @@ body.fight #pv,body.fight #bar{display:none}
 .pkw{display:grid;gap:7px;align-content:space-between}.buy{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:6px;background:#1f6a4a;font-weight:800;font-size:18px}.buy:hover:not(:disabled){background:#2a8860}.buy:disabled{background:#0c2c35;opacity:.75;color:var(--soft)}
 .uc u.up{background:linear-gradient(#fff,#ffd257);color:#2a1704}.nxt{display:block;color:var(--ess);font-weight:700;font-size:15px;margin-bottom:2px}
 #monBtn b{font-size:19px;min-width:1.2em;text-align:left}#monBtn .coin{width:26px;height:26px;margin:0}#monBtn.up{animation:mup .7s}#monBtn.dn{animation:mdn .5s}@keyframes mup{40%{transform:scale(1.18);background:#8a5410}}@keyframes mdn{40%{transform:scale(.94)}}
-.cn{display:inline-flex;align-items:center;font-weight:800}.times.lv button{min-height:60px!important}.times.lv .cn{font-size:16px;color:#ffd257;justify-content:center}.goes .btn .cn{font-size:19px}.goes .btn .coin{margin-right:3px}
+.cn{display:inline-flex;align-items:center;font-weight:800}.times.lv .cn{font-size:16px;color:#ffd257;justify-content:center}.goes .btn .cn{font-size:19px}.goes .btn .coin{margin-right:3px}
 #pkL h3,#pkS h3{display:flex;align-items:center;gap:12px;font:700 27px/1 "Grenze Gotisch",Palatino,serif;margin:4px 0 12px}#pkS h3{margin-top:20px;padding-top:16px;border-top:2px solid #24505a;justify-content:space-between}#pkS h3 .mon{font:800 24px/1 "Alegreya Sans",sans-serif;color:#ffd257;display:flex;align-items:center}
 #pkL .pks{grid-template-columns:repeat(auto-fill,minmax(92px,110px))}#pkL .pk b{padding:3px 14px 4px;border-radius:14px;background:#ffd257;color:#2a1704;font-size:15px;margin-top:3px}
 .shs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}.shs.t3{grid-template-columns:repeat(3,minmax(0,1fr))}.sh{display:flex;flex-direction:column;background:#0c2c35;border:2px solid transparent;border-radius:8px;overflow:hidden}.sh.on{border-color:var(--ess)}.shi{flex:1;display:grid;justify-items:center;align-content:start;gap:3px;padding:12px 6px 9px;text-align:center}.shi:hover{background:#10363f}.shi canvas{width:min(84px,84%);aspect-ratio:.66;display:block}.shi b{font-size:18px;line-height:1.1;margin-top:3px}.shi small{color:var(--soft);font-size:14.5px;line-height:1.25}.shi em{font-style:normal;font-weight:800}.sh .buy{border-radius:0;min-height:48px;font-size:20px}.sh.few canvas{opacity:.6}
@@ -403,6 +403,9 @@ body.inroom #monBtn{display:none}
 <div id="pv" hidden>Preview: the other players are examples.</div>
 
 <style>
+/* whose turn it is: only a short flash, the clock is running */
+#wmsg.turn{min-height:clamp(64px,11vh,104px);padding:8px 12px 10px}#wmsg.turn b{font-size:clamp(34px,8vmin,64px)}#wmsg.turn span{margin-top:2px;font-size:clamp(16px,3vmin,22px)}#wmsg.turn.go{animation-duration:.85s}#wmsg.ess.go{animation-duration:1.7s}
+#wend .box{max-height:100%;overflow:auto}#wendS table{width:100%;max-width:420px;margin:0 auto 16px;border-collapse:collapse;font-size:16px;font-weight:700;table-layout:fixed}#wendS th{text-align:left;color:var(--soft);font-weight:700;padding:4px 6px 4px 0;width:34%}#wendS td{text-align:center;padding:4px 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}#wendS tr+tr{border-top:1px solid #24505a}#wendS .top{color:#ffd257}.rb{font-weight:800!important;color:#ffd257!important;margin:-6px 0 12px!important}.gD{--g:#8a9ea0}
 /* the first question: Erik or a normal human */
 .erik .hand .card.kept::after{content:"Gemerkt"}.erik .card b{letter-spacing:-.45px}.erik .pair .big{white-space:nowrap;padding:0 10px 0 14px;font-size:clamp(16px,5.2vw,21px)}.erik .pair .cnt{margin-left:6px}
 #gate{position:fixed;inset:0;z-index:80;display:grid;place-items:center;overflow:auto;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:rgba(5,22,28,.93)}#gate[hidden]{display:none}
