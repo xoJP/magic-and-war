@@ -29,7 +29,7 @@
     dart: Z('Magic Dart', 2, { w: 1, h: 1, text: '10 damage to one field.' }),
     tornado: Z('Tornado', 2, { w: 7, h: 7, text: 'Pulls every enemy troop within 3 fields towards its middle.' }),
     assassin: T('Assassin', 4, 10, 10, { move: 2, veil: true, stab: 5, text: 'Nobody sees him until he attacks or is hurt. Out of hiding he deals 5 more damage. Enemies next to him and everybody in the base he enters can see him, and spells hit him anyway.' }),
-    troll: T('Troll', 5, 35, 15, { regrow: 10, text: 'Heals itself by 10 in every essence round.' }),
+    troll: T('Troll', 5, 45, 10, { regrow: 10, text: 'Heals itself by 10 in every essence round.' }),
     phoenix: T('Phoenix', 7, 25, 20, { move: 2, fly: true, air: true, text: 'When it falls it leaves an egg with 10 life. If the egg survives two of your turns, the Phoenix rises again with 15 life, once.' }),
     ember: T('Phoenix Egg', 0, 10, 0, { move: 0, token: true, text: 'If it survives two turns of its owner, a Phoenix rises from it.' }),
     swapper: T('Soul Swapper', 3, 10, 5, { move: 3, swap: 6, text: 'Swaps places with any troop within 6 fields, yours or theirs. That counts as his attack.' }),
