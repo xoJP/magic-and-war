@@ -4,9 +4,9 @@
   const B = typeof module !== 'undefined' && module.exports ? require('./battle.js') : root.MWB, { CARDS } = B;
   const RAR = {
     common: { name: 'Common', steps: [1, 4, 10, 20], back: 4, c: '#9fb8b6', l: 'waxsoldier bat archer bandit shield wolf repair miner knight crossbow waxarcher digger dart minigolem' },
-    rare: { name: 'Rare', steps: [1, 3, 8, 15], back: 8, c: '#4aa3ff', l: 'longbow powder waxgiant waxmage candlemaker quake tornado waxarmy bear mage catapult olddragon bowtower firetower heal berserker builder' },
-    epic: { name: 'Epic', steps: [1, 3, 6, 11], back: 20, c: '#c06bff', l: 'icemage harpoon tesla bolt waxdragon giant healer dragon ram waxhut inferno ward factory poacher banner samurai colossus necro' },
-    legendary: { name: 'Legendary', steps: [1, 2, 4, 7], back: 50, c: '#ffb52e', l: 'waxking mountain book egg alpha archmage black golem anchoron' }
+    rare: { name: 'Rare', steps: [1, 3, 8, 15], back: 8, c: '#4aa3ff', l: 'longbow powder waxgiant waxmage candlemaker quake tornado waxarmy bear mage catapult olddragon bowtower firetower heal berserker builder troll icewall' },
+    epic: { name: 'Epic', steps: [1, 3, 6, 11], back: 20, c: '#c06bff', l: 'icemage harpoon tesla bolt waxdragon giant healer dragon ram waxhut inferno ward factory poacher banner samurai colossus necro assassin swapper poison' },
+    legendary: { name: 'Legendary', steps: [1, 2, 4, 7], back: 50, c: '#ffb52e', l: 'waxking mountain book egg alpha archmage black golem anchoron phoenix portal' }
   };
   /* steps: copies for level 1, 2, 3 and platinum. back: coins for a copy that is not needed any more */
   const RK = Object.keys(RAR), OF = {}; for (const r of RK) for (const k of RAR[r].l.split(' ')) OF[k] = r;
