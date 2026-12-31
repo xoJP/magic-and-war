@@ -27,7 +27,7 @@
       this.players = new Map(); this.rooms = new Map(); this.parties = new Map(); this.n = 0; this.queued = false;
       /* the newest state of every collection seen since the start, by its own id: an older copy (another tab, another device, an old backup) never wins against it.
          seal and unseal sign what goes to the browser and check what comes back; the server sets them, the preview has nothing to protect */
-      this.vault = new Map(); this.seal = s => ({ d: s, s: '' }); this.unseal = m => m && typeof m.d === 'string' ? m.d : null;
+      this.given = new Map(); this.vault = new Map(); this.seal = s => ({ d: s, s: '' }); this.unseal = m => m && typeof m.d === 'string' ? m.d : null;
     }
     code() {
       const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c;
@@ -79,7 +79,12 @@
     /* tells the browser its collection; also every other tab or device that uses the same one */
     keep(p, extra) { const s = this.save(p); if (!s) return; const m = { type: 'save', ...this.seal(JSON.stringify(s)) }; for (const q of this.players.values()) if (q.uid === p.uid && q.live) this.send(q.id, q === p && extra ? { ...m, ...extra } : m); }
     dress(p) { const s = this.save(p), d = p.want || p.deck; p.deck = War.okDeck(d) && d.every(k => Loot.own(s, k)) ? d : War.STARTER; }
-    do_unpack(p, m) { const s = this.save(p), id = String(m.pack), got = s && Loot.open(s, id, this.dice ? this.dice(s.u, s.o || 0, id) : Math.random); if (got) this.keep(p, { opened: String(m.pack), got }); }
+    /* rid: the browser asks again with the same number until it has its answer, and then gets the same cards (a reply can be lost on a bad connection) */
+    do_unpack(p, m) {
+      const s = this.save(p), id = String(m.pack), rid = Number.isSafeInteger(m.rid) ? m.rid : 0, last = this.given.get(p.uid); if (!s) return; if (rid && last && last.rid === rid) return this.keep(p, last.x);
+      const got = Loot.open(s, id, this.dice ? this.dice(s.u, s.o || 0, id) : Math.random); if (!got) return this.keep(p, { gone: id, rid }); const x = { opened: id, got, rid };
+      if (rid) { this.given.delete(p.uid); this.given.set(p.uid, { rid, x }); if (this.given.size > 2000) this.given.delete(this.given.keys().next().value); } this.keep(p, x);
+    }
     do_joker(p, m) { const s = this.save(p); if (!s) return; if (!m.gold) return; const r = Loot.joker(s, String(m.k)); if (typeof r === 'string') return this.fail(p, r); this.keep(p, { made: r }); }
     do_buy(p, m) { const s = this.save(p); if (!s) return; const e = Loot.buy(s, String(m.pack)); if (e) return this.fail(p, e); this.keep(p, { bought: String(m.pack) }); }
     do_skin(p, m) { const s = this.save(p); if (!s || !Loot.ALL.includes(m.k) || !Loot.plat(s, m.k)) return; s.x = s.x.filter(k => k !== m.k); if (!m.on) s.x.push(m.k); s.n++; this.keep(p); }
