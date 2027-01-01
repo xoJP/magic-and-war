@@ -52,6 +52,8 @@
   /* coins: by how good the battle was and how strong the opponent. A lost one pays two thirds of it, a broken bell pays extra */
   const PAY = { easy: 10, normal: 20, hard: 35, master: 65, human: 35 }, TIMES = { D: .2, C: .5, B: 1, A: 1.4, S: 2 }, earn = (s, n) => { s.m = Math.min(999999, s.m + n); s.n++; }, siegeCoins = r => r < 5 ? 0 : Math.round(Math.min(r, 80));
   const coins = (grade, foe, foes = 1, won = true) => Math.round(PAY[foe] * TIMES[grade] * [1, 1, 1.3, 1.6][Math.min(3, foes)] * (won ? 1 : .67)), bounty = (foe, n) => Math.round(PAY[foe] * .4 * n);
+  /* the secret code: every card that is still missing, one copy each. Gives how many were new */
+  const unlock = (s, one) => { const l = ALL.filter(k => !own(s, k) && (!one || k === one)); for (const k of l) s.c[k] = 1; if (l.length) s.n++; return l.length; };
   const give = (s, l) => { for (const k of l) s.p[k] = Math.min(999, (s.p[k] || 0) + 1); s.n++; };
 
   /* how good a battle was, from what the player did in it. m: { won, dealt, taken, cured, bell: 0..1 life left of the own bell, rung: 0..1 damage done to an enemy bell, round, busy: actions per turn, foe: easy|normal|hard|master|human, left: the opponent quit, fake: no real fight }
@@ -69,6 +71,6 @@
   }
   /* survival has no end but defeat: here the rounds count */
   const siege = r => r >= 60 ? ['dragon', 'bronze'] : r >= 45 ? ['gold', 'gold'] : r >= 32 ? ['gold'] : r >= 22 ? ['bronze', 'iron'] : r >= 15 ? ['bronze'] : r >= 8 ? ['iron'] : [], siegeGrade = r => r >= 45 ? 'S' : r >= 32 ? 'A' : r >= 15 ? 'B' : r >= 8 ? 'C' : 'D';
-  const api = { RAR, RK, OF, ALL, PACKS, START, fresh, mend, own, need, plat, shine, count, closed, open, joker, give, buy, PAY, bounty, coins, siegeCoins, earn, step, level, levels, rate, prize, siege, siegeGrade };
+  const api = { RAR, RK, OF, ALL, PACKS, START, fresh, mend, own, need, plat, shine, count, closed, open, joker, unlock, give, buy, PAY, bounty, coins, siegeCoins, earn, step, level, levels, rate, prize, siege, siegeGrade };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MWL = api;
 })(typeof window !== 'undefined' ? window : globalThis);

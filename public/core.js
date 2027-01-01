@@ -86,6 +86,12 @@
       if (rid) { this.given.delete(p.uid); this.given.set(p.uid, { rid, x }); if (this.given.size > 2000) this.given.delete(this.given.keys().next().value); } this.keep(p, x);
     }
     do_joker(p, m) { const s = this.save(p); if (!s) return; if (!m.gold) return; const r = Loot.joker(s, String(m.k)); if (typeof r === 'string') return this.fail(p, r); this.keep(p, { made: r }); }
+    /* a secret code opens every card, and every card also has a code of its own (cheat gives true or the card). Only the server knows it (CARD_CODE, never in this public code); wrong tries are limited: 10 an hour per connection, 300 in all */
+    do_code(p, m) {
+      const s = this.save(p), no = 'This code is not valid.', key = typeof m.key === 'string' ? m.key.toUpperCase().replace(/[^A-Z0-9]/g, '') : ''; if (!s) return; if (!this.cheat || key.length < 4 || key.length > 40) return this.fail(p, no);
+      const now = Date.now(); if (!this.tried || now - this.tried.t > 3600000) this.tried = { t: now, n: 0, by: new Map() }; const T = this.tried, mine = T.by.get(p.net) || 0; if (mine >= 10 || T.n >= 300) return this.fail(p, 'Too many wrong codes. Try again in an hour.');
+      const ok = this.cheat(key), one = ok && ok !== true ? ok : ''; if (!ok) { T.n++; T.by.set(p.net, mine + 1); return this.fail(p, no); } const n = Loot.unlock(s, one); this.keep(p); this.note(p, one ? `${War.CARDS[one].name} ${n ? 'is unlocked!' : 'is already yours.'}` : n ? 'All cards unlocked!' : 'You already have every card.');
+    }
     do_buy(p, m) { const s = this.save(p); if (!s) return; const e = Loot.buy(s, String(m.pack)); if (e) return this.fail(p, e); this.keep(p, { bought: String(m.pack) }); }
     do_skin(p, m) { const s = this.save(p); if (!s || !Loot.ALL.includes(m.k) || !Loot.plat(s, m.k)) return; s.x = s.x.filter(k => k !== m.k); if (!m.on) s.x.push(m.k); s.n++; this.keep(p); }
     do_tutorial(p) { const s = this.save(p); if (!s || s.t) return; s.t = 1; Loot.give(s, ['bell']); this.keep(p, { reward: { title: 'Tutorial done', packs: ['bell'] } }); }

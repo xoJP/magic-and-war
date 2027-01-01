@@ -1,6 +1,6 @@
 /* Magic and War online server. No packages needed: node server.js */
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
-const { Hub } = require('./public/core.js');
+const MW = require('./public/core.js'), { Hub } = MW;
 const PUB = path.join(__dirname, 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp' };
 const FILES = new Map(fs.readdirSync(PUB, { recursive: true }).map(f => f.split(path.sep).join('/')).filter(f => f !== 'preview.js' && fs.statSync(path.join(PUB, f)).isFile()).map(f => {
@@ -24,6 +24,10 @@ const rate = new Map();    // public id -> [window start, count]
 const hub = new Hub((id, m) => { const s = lines.get(id); if (!s) return; if (s.writableLength > 3e6) return s.destroy(); /* somebody who does not read must not fill the memory */ s.write('data: ' + JSON.stringify(m) + '\n\n'); });
 hub.roomsPer = LIMIT.rooms;
 // the order of taps that opens the secret crest: eight digits from 0 to 5, one per crest. Without it nobody can get it
+const CARD = (process.env.CARD_CODE || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), sha = t => crypto.createHash('sha256').update(t).digest(); same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
+/* the code of one single card: its name and 6 signs that only who knows CARD_CODE can work out */
+const cardCode = k => MW.War.CARDS[k].name.toUpperCase().replace(/[^A-Z]/g, '') + [...crypto.createHmac('sha256', CARD).update('card ' + k).digest().subarray(0, 6)].map(n => 'ABCDEFGHJKMNPQRSTUVWXYZ2345678'[n % 30]).join('');
+if (CARD.length >= 10) hub.cheat = key => same(key, CARD) || MW.Loot.ALL.find(k => same(key, cardCode(k))) || false;
 const GOD = process.env.GOD_CODE || ''; if (/^[0-5]{8}$/.test(GOD)) hub.god = k => crypto.timingSafeEqual(Buffer.from(k), Buffer.from(GOD));
 // card collections: the server has no memory of its own, so every browser keeps its collection, signed with SAVE_KEY. A changed one is not accepted
 const SAVE = process.env.SAVE_KEY || ''; if (SAVE.length >= 32) { const sign = d => crypto.createHmac('sha256', SAVE).update(d).digest('base64url'); hub.seal = d => ({ d, s: sign(d) }); hub.unseal = m => { if (!m || typeof m.d !== 'string' || typeof m.s !== 'string' || m.d.length > 4000) return null; const a = Buffer.from(sign(m.d)), b = Buffer.from(m.s); return a.length === b.length && crypto.timingSafeEqual(a, b) ? m.d : null; };

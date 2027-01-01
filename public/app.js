@@ -196,6 +196,7 @@
     else if (d.pk) Packs.start(d.pk);
     else if (d.peek) { peek = peek === d.peek ? null : d.peek; packs(); if (peek) $('pkInfo').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
     else if (b.id === 'bkC') { const t = btoa(JSON.stringify(sealed)); const no = () => { $('bkI').value = t; $('bkI').select(); toast('Copy the code from the field below.'); }; try { navigator.clipboard.writeText(t).then(() => toast('Backup code copied. Keep it somewhere safe.'), no); } catch (x) { no(); } }
+    else if (b.id === 'ccR') { const v = $('ccI').value.trim(); if (!v) return $('ccI').focus(); send({ type: 'code', key: v }); $('ccI').value = ''; }
     else if (b.id === 'bkR') { let v = null; try { v = JSON.parse(atob($('bkI').value.trim())); } catch (x) { } if (!v || !v.d) return toast('This backup code is not valid.', true); send({ type: 'restore', save: { d: v.d, s: v.s } }); $('bkI').value = ''; openSheet(null); }
     else if (d.go) { if (d.go !== 'deck' && d.go !== 'packs' && S && S.party && S.party.leader !== S.me.id) return toast('Your group leader picks the room.', true); if (!sheet) { scene.ring(.7); Art.toll(146, .4, 3); } openSheet(d.go); }
     else if (d.sheet) openSheet(d.sheet);

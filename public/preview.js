@@ -14,6 +14,7 @@ window.MWPreview = got => {
     if (withYou && m.room.phase === 'waiting' && !mine.ready) later(1800, { type: 'ready' });
   }, hub = new MW.Hub(react);
   hub.god = () => true; // only here, for trying it out: any eight taps open the secret crest
+  hub.cheat = key => MW.Loot.ALL.find(k => key.startsWith(MWB.CARDS[k].name.toUpperCase().replace(/[^A-Z]/g, ''))) || true; // only here: the name of a card opens that card, anything else opens all
   const say = (i, m) => hub.handle('ex' + i, m);
   NAMES.forEach(([name, crest], i) => { hub.connect('ex' + i); say(i, { type: 'profile', name, crest, deck: [['digger', 'bandit', 'wolf', 'bear', 'archer', 'knight', 'catapult', 'dragon'], ['digger', 'shield', 'minigolem', 'mage', 'icemage', 'powder', 'bowtower', 'mountain']][i % 2] }); });
   say(0, { type: 'create', name: 'First bell of the day', mode: 'duel' });
