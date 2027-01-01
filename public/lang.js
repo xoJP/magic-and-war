@@ -909,7 +909,8 @@ If the egg survives two of your turns, the Phoenix rises again with # life, once
 Phoenix Egg = Phönix-Ei
 If it survives two turns of its owner, a Phoenix rises from it. = Übersteht es zwei Züge seines Besitzers, schlüpft ein Phönix daraus.
 Soul Swapper = Seelentauscher
-Swaps places with any troop within # fields, yours or theirs. = Tauscht den Platz mit jeder Truppe im Umkreis von # Feldern, egal wessen.
+Swaps places with one of your own troops within # fields and then dies. = Tauscht den Platz mit einer deiner eigenen Truppen im Umkreis von # Feldern und stirbt danach.
+He can also fight up close. = Er kann auch im Nahkampf kämpfen.
 That counts as his attack. = Das zählt als sein Angriff.
 Portal = Portal
 Opens two linked portals with # life each. = Öffnet zwei verbundene Portale mit je # Leben.
