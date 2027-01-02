@@ -898,9 +898,11 @@ Every bell has # life. = Jede Glocke hat # Leben.
 Bots = Bots
 
 Assassin = Assassine
-Nobody sees him until he attacks or is hurt. = Niemand sieht ihn, bis er angreift oder verletzt wird.
+Invisible for # essence rounds: nobody can see or attack him, only spells hit him. = # Essenzrunden unsichtbar: Niemand kann ihn sehen oder angreifen, nur Zauber treffen ihn.
+Attacking or being hurt ends it. = Greift er an oder wird er verletzt, ist es vorbei.
+Invisible for # more essence round. = Noch # Essenzrunde unsichtbar.
+Invisible for # more essence rounds. = Noch # Essenzrunden unsichtbar.
 Out of hiding he deals # more damage. = Aus dem Versteck macht er # Schaden mehr.
-Enemies next to him and everybody in the base he enters can see him, and spells hit him anyway. = Gegner direkt neben ihm und der Besitzer der Basis, in der er steht, sehen ihn, und Zauber treffen ihn trotzdem.
 Troll = Troll
 Heals itself by # in every essence round. = Heilt sich in jeder Essenzrunde um #.
 Phoenix = Phönix

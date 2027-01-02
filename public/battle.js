@@ -28,7 +28,7 @@
     minigolem: T('Mini Golem', 3, 50, 10, { siege: true }),
     dart: Z('Magic Dart', 2, { w: 1, h: 1, text: '10 damage to one field.' }),
     tornado: Z('Tornado', 2, { w: 7, h: 7, text: 'Pulls every enemy troop within 3 fields towards its middle.' }),
-    assassin: T('Assassin', 4, 10, 10, { move: 2, veil: true, stab: 5, text: 'Nobody sees him until he attacks or is hurt. Out of hiding he deals 5 more damage. Enemies next to him and everybody in the base he enters can see him, and spells hit him anyway.' }),
+    assassin: T('Assassin', 4, 10, 10, { move: 2, veil: 2, stab: 5, text: 'Invisible for 2 essence rounds: nobody can see or attack him, only spells hit him. Attacking or being hurt ends it. Out of hiding he deals 5 more damage.' }),
     troll: T('Troll', 5, 45, 10, { regrow: 10, text: 'Heals itself by 10 in every essence round.' }),
     phoenix: T('Phoenix', 7, 25, 20, { move: 2, fly: true, air: true, text: 'When it falls it leaves an egg with 10 life. If the egg survives two of your turns, the Phoenix rises again with 15 life, once.' }),
     ember: T('Phoenix Egg', 0, 10, 0, { move: 0, token: true, text: 'If it survives two turns of its owner, a Phoenix rises from it.' }),
@@ -220,7 +220,7 @@
     const c = CARDS[k], u = { id: ++b.id, k, o, x, y, hp: c.hp, max: c.hp, dmg: c.dmg, range: c.range };
     { const lv = levelOf(b, o, k); if (lv > 1) { const g = gain(k, lv); u.lv = lv; u.hp = u.max += g.hp; u.dmg += g.dmg; if (g.heal) u.care = g.heal; } }
     if (b.players[o].horde && !isB(u)) { const n = hordeRank(b.round), z = 1 + .2 * n; if (n) { u.hp = u.max = five(u.hp * z); u.dmg = five(u.dmg * z); u.rank = n; } }
-    if (c.charges) u.left = c.charges; if (c.veil) u.veil = true; if (k === 'egg') u.age = 1; if (k === 'ram') u.hits = 0;
+    if (c.charges) u.left = c.charges; if (c.veil) u.veil = c.veil; /* essence rounds left */ if (k === 'egg') u.age = 1; if (k === 'ram') u.hits = 0;
     b.units.push(u); tune(b);
     ev(b, 'spawn', { id: u.id, x, y }); return u;
   }
@@ -260,7 +260,7 @@
   }
   function mend(b, t, d) { const v = Math.min(d, t.max - t.hp); if (v > 0) { t.hp += v; plus(b.players[t.o], 'cured', v); ev(b, 'heal', { id: t.id, d: v, x: t.x, y: t.y }); } }
   /* an Assassin who has not struck yet is only seen by enemies right next to him and by everybody whose base he stands in */
-  const hidden = (b, t, seat) => !!t.veil && foes(b, t.o, seat) && !MAPS[b.map].seats.some((s, i) => i < b.players.length && !foes(b, i, seat) && s.has.has(t.x + ',' + t.y)) && !b.units.some(v => v.o >= 0 && v.k !== 'ice' && !foes(b, v.o, seat) && cells(v).some(c => Math.max(Math.abs(c[0] - t.x), Math.abs(c[1] - t.y)) <= 1));
+  const hidden = (b, t, seat) => !!t.veil && foes(b, t.o, seat); // JP, 2.1.2027: really invisible, also from close by, but only for 2 essence rounds
   const unveil = (b, t) => { if (t.veil) { delete t.veil; ev(b, 'seen', { id: t.id, x: t.x, y: t.y }); } };
   /* whom a Soul Swapper can change places with */
   const swaps = (b, u) => !card(u).swap || u.stun || hitsLeft(b, u) <= 0 ? [] : b.units.filter(t => t !== u && t.o === u.o && !isB(t) && !t.body && !card(t).noPull && t.k !== 'ember' && !hidden(b, t, u.o) && near(b, u, t, card(u).swap, true) && all(b, t.x, t.y).length === 1 && all(b, u.x, u.y).length === 1);
@@ -461,7 +461,7 @@
     b.units.forEach(u => { if (u.o === o) { delete u.glue; if (u.stun > 1) u.stun = 1; else { delete u.stun; delete u.shock; } } }); if (b.winner != null) return;
     let next = false; if (b.siege) { if (o === 3) { b.round++; next = true; b.turn = line[0]; delete H.did; } else { b.turn = 3; H.after = o; } } else { const i = b.order.indexOf(o), n = b.order.length; let k = 1; while (k < n && b.players[b.order[(i + k) % n]].out) k++; if (i + k >= n) { b.round++; next = true; } b.turn = b.order[(i + k) % n]; } b.acts = 0; b.moved = {}; b.struck = {}; delete b.twice; b.last = null; const s = b.turn, owed = Math.min(RULES.acts, b.players[s].debt || 0); if (owed) b.acts = owed; delete b.players[s].debt;
     if (b.round > RULES.rounds && !b.clocked && !b.siege) { const H = {}; b.units.forEach(u => { if (u.k === 'bell') H[side(b, u.o)] = (H[side(b, u.o)] || 0) + u.hp; }); const l = Object.entries(H).sort((p, q) => q[1] - p[1]); b.winner = l.length > 1 && l[0][1] === l[1][1] ? -1 : +l[0][0]; ev(b, 'win', { o: b.winner }); return; }
-    if (next && (b.round - 1) % RULES.every === 0) { for (const k of ['wards', 'clouds']) if (b[k]) b[k] = b[k].map(w => ({ ...w, left: w.left - 1 })).filter(w => w.left > 0); for (const u of b.units.filter(u => u.k === 'ice')) if (--u.melt < 1) { b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); } b.units.forEach(u => { const back = card(u).regrow; if (back && u.hp < u.max) { const v = Math.min(back, u.max - u.hp); u.hp += v; ev(b, 'heal', { id: u.id, d: v, x: u.x, y: u.y }); } delete u.auto; if (u.k === 'egg' && u.age < 7) { const d = brood(u.age + 1)[0] - brood(u.age)[0]; u.age++; u.hp += d; u.max += d; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l });
+    if (next && (b.round - 1) % RULES.every === 0) { for (const k of ['wards', 'clouds']) if (b[k]) b[k] = b[k].map(w => ({ ...w, left: w.left - 1 })).filter(w => w.left > 0); for (const u of b.units.filter(u => u.k === 'ice')) if (--u.melt < 1) { b.units.splice(b.units.indexOf(u), 1); ev(b, 'die', { id: u.id, x: u.x, y: u.y }); } b.units.forEach(u => { if (u.veil && --u.veil < 1) { u.veil = 1; unveil(b, u); } const back = card(u).regrow; if (back && u.hp < u.max) { const v = Math.min(back, u.max - u.hp); u.hp += v; ev(b, 'heal', { id: u.id, d: v, x: u.x, y: u.y }); } delete u.auto; if (u.k === 'egg' && u.age < 7) { const d = brood(u.age + 1)[0] - brood(u.age)[0]; u.age++; u.hp += d; u.max += d; } }); const l = []; b.players.forEach((p, i) => { const q = sources(b, i), d = q.reduce((s, v) => s + v[2], 0); if (d) { p.essence += d; l.push({ o: i, d, from: q }); } }); ev(b, 'essence', { l });
       for (const u of b.units.slice()) { if (u.k === 'digger' && fieldAt(b, u.x, u.y)) u.dug = (u.dug || 0) + 1; const w = card(u).wear; if (w) { u.max -= w; gun = u.o; try { hurt(b, u, w); } finally { gun = -1; } } } }
     if (b.players[s].horde) { const P = b.players[s]; const n = line.length || 1; P.essence = Math.min(60 * b.siege, P.essence + hordeIncome(b) / n); P.acts = n < 2 ? Math.min(12, 4 + Math.floor(b.round / 3)) : Math.min(10, 3 + Math.floor(b.round / 4)); if (P.did) { b.moved = P.did.moved; b.struck = P.did.struck; } }
     ev(b, 'turn', owed ? { o: s, owed } : { o: s }); if (b.round > 1) huts(b, s);
