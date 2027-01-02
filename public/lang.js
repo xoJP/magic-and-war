@@ -950,6 +950,7 @@ Too many wrong codes. = Zu viele falsche Codes.
 Try again in an hour. = Versuch es in einer Stunde nochmal.
 {} is unlocked! = {} freigeschaltet!
 {} is already yours. = {} hast du schon.
+# coins for you! = # Münzen für dich!
 All cards unlocked! = Alle Karten freigeschaltet!
 You already have every card. = Du hast schon alle Karten.
 Bandit camp = Banditenlager

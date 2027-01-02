@@ -27,7 +27,9 @@ hub.roomsPer = LIMIT.rooms;
 const CARD = (process.env.CARD_CODE || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), sha = t => crypto.createHash('sha256').update(t).digest(); same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 /* the code of one single card: its name and 6 signs that only who knows CARD_CODE can work out */
 const cardCode = k => MW.War.CARDS[k].name.toUpperCase().replace(/[^A-Z]/g, '') + [...crypto.createHmac('sha256', CARD).update('card ' + k).digest().subarray(0, 6)].map(n => 'ABCDEFGHJKMNPQRSTUVWXYZ2345678'[n % 30]).join('');
-if (CARD.length >= 10) hub.cheat = key => same(key, CARD) || MW.Loot.ALL.find(k => same(key, cardCode(k))) || false;
+/* and one for coins, which works as often as you like */
+const goldCode = 'GOLD' + [...crypto.createHmac('sha256', CARD).update('coins').digest().subarray(0, 6)].map(n => 'ABCDEFGHJKMNPQRSTUVWXYZ2345678'[n % 30]).join('');
+if (CARD.length >= 10) hub.cheat = key => same(key, CARD) || same(key, goldCode) && 'gold' || MW.Loot.ALL.find(k => same(key, cardCode(k))) || false;
 const GOD = process.env.GOD_CODE || ''; if (/^[0-5]{8}$/.test(GOD)) hub.god = k => crypto.timingSafeEqual(Buffer.from(k), Buffer.from(GOD));
 // card collections: the server has no memory of its own, so every browser keeps its collection, signed with SAVE_KEY. A changed one is not accepted
 const SAVE = process.env.SAVE_KEY || ''; if (SAVE.length >= 32) { const sign = d => crypto.createHmac('sha256', SAVE).update(d).digest('base64url'); hub.seal = d => ({ d, s: sign(d) }); hub.unseal = m => { if (!m || typeof m.d !== 'string' || typeof m.s !== 'string' || m.d.length > 4000) return null; const a = Buffer.from(sign(m.d)), b = Buffer.from(m.s); return a.length === b.length && crypto.timingSafeEqual(a, b) ? m.d : null; };
