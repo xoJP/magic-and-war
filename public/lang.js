@@ -929,7 +929,6 @@ It melts in the second essence round. = Es schmilzt in der zweiten Essenzrunde.
 Ice = Eis
 Blocks the way until it breaks or melts. = Versperrt den Weg, bis es zerbricht oder schmilzt.
 It blocks the way until it breaks or melts. = Es versperrt den Weg, bis es zerbricht oder schmilzt.
-Enemies cannot see him from afar until he attacks or is hurt. = Gegner sehen ihn von weitem nicht, bis er angreift oder verletzt wird.
 Slanted = Schräg
 Swap = Tauschen
 Now tap the field for the second portal. = Tippe jetzt auf das Feld für das zweite Portal.
